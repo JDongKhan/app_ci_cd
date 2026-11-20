@@ -1,0 +1,16 @@
+apps/api/src/builds/builds.service.ts
+  h_7886559d21515a 172,182-183,193-194,207-208,645,662,683-708
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 12,679-686
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "ce95b15bb53516d7fc536af546c92ab2e178d539",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
