@@ -1,0 +1,14 @@
+apps/web/src/views/HomeView.vue
+  h_7886559d21515a 40-43,46,48-50,57-59,68,80-85,90,104-108,218-224,245-251,273-279,362-370
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "185069966ede53212a4d6698eda15226f074dcc9",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
