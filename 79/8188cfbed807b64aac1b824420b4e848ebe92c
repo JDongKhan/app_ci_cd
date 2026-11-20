@@ -1,0 +1,14 @@
+docs/技术方案.md
+  h_7886559d21515a 1-589
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "798188cfbed807b64aac1b824420b4e848ebe92c",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
