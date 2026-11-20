@@ -1,0 +1,24 @@
+apps/api/src/auth/auth.service.ts
+  h_7886559d21515a 5,101-102,104,113-118
+apps/api/src/builds/builds.service.ts
+  h_7886559d21515a 3,137-143
+apps/api/src/common/action-permissions.ts
+  h_7886559d21515a 1-33
+apps/api/src/common/permissions.guard.ts
+  h_7886559d21515a 9,38-45,47-49,51-61
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 402-405
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 143-149,151-155,624-630,635
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "3d153bf192fbaf6e741cea46db37d8694bafb893",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
