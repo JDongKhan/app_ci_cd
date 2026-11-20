@@ -1,0 +1,28 @@
+apps/web/src/styles/main.css
+  h_7886559d21515a 131,422-583,1388-1389
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 181-192
+apps/web/src/views/ArtifactsView.vue
+  h_7886559d21515a 79-84,86-87,91-101
+apps/web/src/views/BoardView.vue
+  h_7886559d21515a 7,68-69,93-102,106-112,114-116,118-161,171-206,209-211,213,217-220,228-236,239-270,274-276,278-279,283-284,296,300,304-305,313-314,318,322-324,327-336,339-342,345-349,352-353,360,364,366,381-382,386-387,400,402,406-410
+apps/web/src/views/HomeView.vue
+  h_7886559d21515a 4,63-99,145,147-150,153-155,158-162,164-167,169-182,186-273,282-288,291-294,316-321,370
+apps/web/src/views/ReqsView.vue
+  h_7886559d21515a 82-87,89-95,97-98,102-123
+apps/web/src/views/RolesView.vue
+  h_7886559d21515a 180-186,188-193,197-207
+apps/web/src/views/StaffView.vue
+  h_7886559d21515a 281-288,291,293-319
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "a3e92a9de83d6271207849aaaa9f86bf62a0cb4c",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
