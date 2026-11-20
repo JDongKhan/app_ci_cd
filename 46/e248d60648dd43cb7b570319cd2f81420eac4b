@@ -1,0 +1,48 @@
+apps/api/src/app.module.ts
+  h_7886559d21515a 6,25-26
+apps/api/src/common/pipeline-status.ts
+  h_7886559d21515a 1-100
+apps/api/src/pipelines/dto/pipeline.dto.ts
+  h_7886559d21515a 1-22
+apps/api/src/pipelines/pipelines.controller.ts
+  h_7886559d21515a 1-43
+apps/api/src/pipelines/pipelines.module.ts
+  h_7886559d21515a 1-10
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 1-451
+apps/api/src/requirements/requirements.service.ts
+  h_7886559d21515a 4,31-34,297-298
+apps/api/src/tasks/dto/task.dto.ts
+  h_7886559d21515a 9,65-69
+apps/api/src/tasks/tasks.controller.ts
+  h_7886559d21515a 13-14,18,45-53
+apps/api/src/tasks/tasks.module.ts
+  h_7886559d21515a 2,7
+apps/api/src/tasks/tasks.service.ts
+  h_7886559d21515a 3,8-9,12,27-30,38-53,56-59,71,76-79,111,139,159-230,238,240,252-253,272,274-275,287-288
+apps/web/src/api/pipelines.ts
+  h_7886559d21515a 1-31
+apps/web/src/components/pipelines/PipelineFormDialog.vue
+  h_7886559d21515a 1-163
+apps/web/src/config/pipelines.ts
+  h_7886559d21515a 1-32
+apps/web/src/types.ts
+  h_7886559d21515a 158-222
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 5,7,11-15,17-18,28-29,36-73,79-106,122-173,243,245-250,291-420,435,642-875
+prisma/migrations/20261120060948_add_pipelines/migration.sql
+  h_7886559d21515a 1-81
+prisma/schema.prisma
+  h_7886559d21515a 59-60,116,123-209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "46e248d60648dd43cb7b570319cd2f81420eac4b",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
