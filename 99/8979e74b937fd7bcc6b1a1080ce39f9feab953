@@ -1,0 +1,80 @@
+apps/api/src/app.module.ts
+  h_7886559d21515a 3,7,9,21-24
+apps/api/src/apps/apps.controller.ts
+  h_7886559d21515a 1-31
+apps/api/src/apps/apps.module.ts
+  h_7886559d21515a 1-9
+apps/api/src/apps/apps.service.ts
+  h_7886559d21515a 1-148
+apps/api/src/apps/dto/app.dto.ts
+  h_7886559d21515a 1-63
+apps/api/src/common/constants.ts
+  h_7886559d21515a 10-23
+apps/api/src/common/permissions.decorator.ts
+  h_7886559d21515a 1-6
+apps/api/src/common/permissions.guard.ts
+  h_7886559d21515a 1-56
+apps/api/src/common/task-status.ts
+  h_7886559d21515a 1-77
+apps/api/src/requirements/dto/requirement.dto.ts
+  h_7886559d21515a 1-55
+apps/api/src/requirements/requirements.controller.ts
+  h_7886559d21515a 1-76
+apps/api/src/requirements/requirements.module.ts
+  h_7886559d21515a 1-12
+apps/api/src/requirements/requirements.service.ts
+  h_7886559d21515a 1-298
+apps/api/src/tasks/dto/task.dto.ts
+  h_7886559d21515a 1-64
+apps/api/src/tasks/tasks.controller.ts
+  h_7886559d21515a 1-48
+apps/api/src/tasks/tasks.module.ts
+  h_7886559d21515a 1-9
+apps/api/src/tasks/tasks.service.ts
+  h_7886559d21515a 1-187
+apps/web/src/api/apps.ts
+  h_7886559d21515a 1-17
+apps/web/src/api/requirements.ts
+  h_7886559d21515a 1-51
+apps/web/src/api/tasks.ts
+  h_7886559d21515a 1-22
+apps/web/src/components/requirements/QaMembersDialog.vue
+  h_7886559d21515a 1-203
+apps/web/src/components/requirements/RequirementFormDialog.vue
+  h_7886559d21515a 1-261
+apps/web/src/components/tasks/TaskFormDialog.vue
+  h_7886559d21515a 1-224
+apps/web/src/config/tasks.ts
+  h_7886559d21515a 1-24
+apps/web/src/router/index.ts
+  h_7886559d21515a 8-11,49,52-63,67
+apps/web/src/types.ts
+  h_7886559d21515a 64-187
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 1-555
+apps/web/src/views/ReqDetailView.vue
+  h_7886559d21515a 1-550
+apps/web/src/views/ReqsView.vue
+  h_7886559d21515a 1-345
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 1-380
+prisma/migrations/20261120055806_add_apps/migration.sql
+  h_7886559d21515a 1-20
+prisma/migrations/20261120060102_add_requirements/migration.sql
+  h_7886559d21515a 1-31
+prisma/migrations/20261120060438_add_tasks/migration.sql
+  h_7886559d21515a 1-29
+prisma/schema.prisma
+  h_7886559d21515a 23-28,40-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "998979e74b937fd7bcc6b1a1080ce39f9feab953",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
