@@ -1,0 +1,32 @@
+apps/api/src/apps/dto/app.dto.ts
+  h_7886559d21515a 45
+apps/api/src/builds/builds.service.ts
+  h_7886559d21515a 15-16,45-47,65-69,79,142,147-150,171-175,180,358-394,398,461-558,565-569,574,585-594,786-792,803,819-821
+apps/api/src/common/pipeline-status.ts
+  h_7886559d21515a 24-32
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 7,80-93,109-115,206-223,455-470,474-480,492,604-619,686-748,751-754,764
+apps/web/src/types.ts
+  h_7886559d21515a 211-223,263-265
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 82-90,225,313-322
+apps/web/src/views/ArtifactsView.vue
+  h_7886559d21515a 114-120
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 69,118-143,166-174,177,184-217,631,637-641,653,662,671,681,688,698,706,715-725,729-746,748-754,756-766,768-769,832-838,1305-1308,1353-1357
+prisma/migrations/20261120070009_add_build_metadata/migration.sql
+  h_7886559d21515a 1-33
+prisma/schema.prisma
+  h_7886559d21515a 215-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "baf1427b0b3078b451b8a0486548bca33d3dced1",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
