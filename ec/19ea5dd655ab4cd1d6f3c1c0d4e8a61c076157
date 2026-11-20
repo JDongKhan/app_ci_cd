@@ -1,0 +1,140 @@
+.env.example
+  h_7886559d21515a 1-5
+.gitignore
+  h_7886559d21515a 1-11
+apps/api/nest-cli.json
+  h_7886559d21515a 1-8
+apps/api/package.json
+  h_7886559d21515a 1-35
+apps/api/src/app.module.ts
+  h_7886559d21515a 1-22
+apps/api/src/auth/auth.controller.ts
+  h_7886559d21515a 1-37
+apps/api/src/auth/auth.module.ts
+  h_7886559d21515a 1-25
+apps/api/src/auth/auth.service.ts
+  h_7886559d21515a 1-126
+apps/api/src/auth/dto/login.dto.ts
+  h_7886559d21515a 1-13
+apps/api/src/auth/jwt.strategy.ts
+  h_7886559d21515a 1-41
+apps/api/src/common/admin.guard.ts
+  h_7886559d21515a 1-16
+apps/api/src/common/auth-user.interface.ts
+  h_7886559d21515a 1-7
+apps/api/src/common/constants.ts
+  h_7886559d21515a 1-35
+apps/api/src/common/current-user.decorator.ts
+  h_7886559d21515a 1-9
+apps/api/src/common/jwt-auth.guard.ts
+  h_7886559d21515a 1-5
+apps/api/src/health/health.controller.ts
+  h_7886559d21515a 1-15
+apps/api/src/main.ts
+  h_7886559d21515a 1-39
+apps/api/src/prisma/prisma.module.ts
+  h_7886559d21515a 1-9
+apps/api/src/prisma/prisma.service.ts
+  h_7886559d21515a 1-13
+apps/api/src/roles/default-permissions.ts
+  h_7886559d21515a 1-51
+apps/api/src/roles/dto/permissions.dto.ts
+  h_7886559d21515a 1-29
+apps/api/src/roles/roles.controller.ts
+  h_7886559d21515a 1-29
+apps/api/src/roles/roles.module.ts
+  h_7886559d21515a 1-9
+apps/api/src/roles/roles.service.ts
+  h_7886559d21515a 1-105
+apps/api/src/users/dto/staff.dto.ts
+  h_7886559d21515a 1-74
+apps/api/src/users/users.controller.ts
+  h_7886559d21515a 1-62
+apps/api/src/users/users.module.ts
+  h_7886559d21515a 1-9
+apps/api/src/users/users.service.ts
+  h_7886559d21515a 1-198
+apps/api/tsconfig.build.json
+  h_7886559d21515a 1-4
+apps/api/tsconfig.json
+  h_7886559d21515a 1-23
+apps/web/index.html
+  h_7886559d21515a 1-12
+apps/web/package.json
+  h_7886559d21515a 1-23
+apps/web/src/App.vue
+  h_7886559d21515a 1-3
+apps/web/src/api/auth.ts
+  h_7886559d21515a 1-17
+apps/web/src/api/http.ts
+  h_7886559d21515a 1-39
+apps/web/src/api/roles.ts
+  h_7886559d21515a 1-17
+apps/web/src/api/staff.ts
+  h_7886559d21515a 1-37
+apps/web/src/config/permissions.ts
+  h_7886559d21515a 1-132
+apps/web/src/env.d.ts
+  h_7886559d21515a 1-7
+apps/web/src/layouts/AppLayout.vue
+  h_7886559d21515a 1-130
+apps/web/src/main.ts
+  h_7886559d21515a 1-14
+apps/web/src/router/index.ts
+  h_7886559d21515a 1-124
+apps/web/src/router/types.d.ts
+  h_7886559d21515a 1-10
+apps/web/src/stores/auth.ts
+  h_7886559d21515a 1-77
+apps/web/src/styles/main.css
+  h_7886559d21515a 1-1257
+apps/web/src/types.ts
+  h_7886559d21515a 1-63
+apps/web/src/views/ForbiddenView.vue
+  h_7886559d21515a 1-21
+apps/web/src/views/HomeView.vue
+  h_7886559d21515a 1-104
+apps/web/src/views/LoginView.vue
+  h_7886559d21515a 1-151
+apps/web/src/views/PlaceholderView.vue
+  h_7886559d21515a 1-23
+apps/web/src/views/RolesView.vue
+  h_7886559d21515a 1-277
+apps/web/src/views/StaffView.vue
+  h_7886559d21515a 1-463
+apps/web/tsconfig.json
+  h_7886559d21515a 1-20
+apps/web/vite.config.ts
+  h_7886559d21515a 1-21
+docs/技术方案.html
+  h_7886559d21515a 293-294,336,436,495,617,640
+docs/设计文档.html
+  h_7886559d21515a 96,173,178,213,431,434,436,586,711-712,934,1093,1193,1224,1270,1287,2083,2380-2387,2413,2445,2468
+package.json
+  h_7886559d21515a 1-32
+pnpm-lock.yaml
+  h_7886559d21515a 1-5135
+pnpm-workspace.yaml
+  h_7886559d21515a 1-3
+prisma/init.sql
+  h_7886559d21515a 1-26
+prisma/migrations/20261120053634_init/migration.sql
+  h_7886559d21515a 1-26
+prisma/migrations/migration_lock.toml
+  h_7886559d21515a 1-3
+prisma/schema.prisma
+  h_7886559d21515a 1-33
+prisma/seed.ts
+  h_7886559d21515a 1-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "ec19ea5dd655ab4cd1d6f3c1c0d4e8a61c076157",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
