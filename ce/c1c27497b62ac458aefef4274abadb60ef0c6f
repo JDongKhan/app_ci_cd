@@ -1,0 +1,16 @@
+apps/api/src/apps/dto/app.dto.ts
+  h_7886559d21515a 37
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 225-229,296-304,478-510
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "cec1c27497b62ac458aefef4274abadb60ef0c6f",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
