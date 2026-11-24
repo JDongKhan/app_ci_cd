@@ -1,0 +1,56 @@
+apps/api/src/apps/apps.module.ts
+  h_7886559d21515a 2,5-9,12-13
+apps/api/src/apps/apps.service.ts
+  h_7886559d21515a 18,88,131
+apps/api/src/apps/components.controller.ts
+  h_7886559d21515a 1-67
+apps/api/src/apps/components.service.ts
+  h_7886559d21515a 1-232
+apps/api/src/apps/dto/app.dto.ts
+  h_7886559d21515a 2,46-49
+apps/api/src/apps/dto/component.dto.ts
+  h_7886559d21515a 1-31
+apps/api/src/common/action-permissions.ts
+  h_7886559d21515a 22-23
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 138-141
+apps/api/src/roles/default-permissions.ts
+  h_7886559d21515a 9-10,38
+apps/web/src/api/components.ts
+  h_7886559d21515a 1-39
+apps/web/src/components/pipelines/PipelineFormDialog.vue
+  h_7886559d21515a 54
+apps/web/src/config/permissions.ts
+  h_7886559d21515a 47-48,126
+apps/web/src/layouts/AppLayout.vue
+  h_7886559d21515a 7,31
+apps/web/src/router/index.ts
+  h_7886559d21515a 9,74-79
+apps/web/src/types.ts
+  h_7886559d21515a 82,100,106-131
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 60,125,145,169,226-228,240-248,295-303,342,357,369,548-556
+apps/web/src/views/ComponentsView.vue
+  h_7886559d21515a 1-393
+docs/代码合并与打包平台-原型.html
+  h_7886559d21515a 726-733,748-749,769-770,807,862,873,926,929,1004,1011,1018,1024,1027-1050,1185,1223,1818,2222,2224-2225,2228-2230,2237,2242-2284,3010-3011,3014,3017-3018,3027,3030-3031,3043-3108,3210,3433-3439,3497-3502,3508-3516,3616,3651-3670,3766-3767
+docs/设计文档.html
+  h_7886559d21515a 502-513,818-822,834-851,924-948,950,2262-2286
+docs/需求说明.html
+  h_7886559d21515a 96,100,252-261,275-279,297,309
+prisma/migrations/20261124090000_add_app_components/migration.sql
+  h_7886559d21515a 1-20
+prisma/schema.prisma
+  h_7886559d21515a 53,63-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "9453a19aaeed4d45b44835b865a88608cffc949d",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
