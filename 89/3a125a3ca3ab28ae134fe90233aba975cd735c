@@ -1,0 +1,54 @@
+apps/api/src/app.module.ts
+  h_7886559d21515a 8,31-32
+apps/api/src/apps/components.service.ts
+  h_7886559d21515a 174-175,180-184
+apps/api/src/logs/audit.interceptor.ts
+  h_7886559d21515a 1-132
+apps/api/src/logs/logs.controller.ts
+  h_7886559d21515a 1-38
+apps/api/src/logs/logs.module.ts
+  h_7886559d21515a 1-18
+apps/api/src/logs/logs.service.ts
+  h_7886559d21515a 1-139
+apps/web/src/api/logs.ts
+  h_7886559d21515a 1-20
+apps/web/src/config/permissions.ts
+  h_7886559d21515a 72,74,129
+apps/web/src/layouts/AppLayout.vue
+  h_7886559d21515a 15,34
+apps/web/src/router/index.ts
+  h_7886559d21515a 11,87-96
+apps/web/src/types.ts
+  h_7886559d21515a 132-156
+apps/web/src/views/ComponentsView.vue
+  h_7886559d21515a 70-92,320-321
+apps/web/src/views/LogsView.vue
+  h_7886559d21515a 1-284
+docs/代码合并与打包平台-原型.html
+  h_7886559d21515a 786,788,865,877,997-998,1824,2290-2351,2569,2587-2588,3130-3144,3153-3154,3396,3571-3576,3590,3868-3869
+docs/设计文档.html
+  h_7886559d21515a 580-585,858-881,962,2299,2381-2390,2445-2450
+docs/需求说明.html
+  h_7886559d21515a 247,259-268,285,294-295
+prisma/init/prd.sql
+  h_7886559d21515a 3
+prisma/init/pre.sql
+  h_7886559d21515a 1,8,13,90-92,94-99
+prisma/init/qa.sql
+  h_7886559d21515a 1,8,13,90-92,94-99
+prisma/migrations/20261124150000_add_audit_logs/migration.sql
+  h_7886559d21515a 1-28
+prisma/schema.prisma
+  h_7886559d21515a 285-306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "893a125a3ca3ab28ae134fe90233aba975cd735c",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
