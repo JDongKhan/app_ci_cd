@@ -1,0 +1,66 @@
+apps/api/src/app.module.ts
+  h_7886559d21515a 14,33-34
+apps/api/src/common/action-permissions.ts
+  h_7886559d21515a 11
+apps/api/src/requirements/dto/requirement.dto.ts
+  h_7886559d21515a 5,8,10,50-55
+apps/api/src/requirements/requirements.service.ts
+  h_7886559d21515a 179-180,215-216,311,327
+apps/api/src/tasks/dto/task.dto.ts
+  h_7886559d21515a 4,7,9,41-46,73-78
+apps/api/src/tasks/tasks.controller.ts
+  h_7886559d21515a 60-65
+apps/api/src/tasks/tasks.service.ts
+  h_7886559d21515a 289-290,297,306-307,309-311,323-324,428-436,471,488
+apps/api/src/team/team.controller.ts
+  h_7886559d21515a 1-26
+apps/api/src/team/team.module.ts
+  h_7886559d21515a 1-9
+apps/api/src/team/team.service.ts
+  h_7886559d21515a 1-214
+apps/api/src/users/dto/staff.dto.ts
+  h_7886559d21515a 40-43,64-67
+apps/api/src/users/users.service.ts
+  h_7886559d21515a 46-49,65-66,74-75,108-109,117,183-225,233-235,248-250
+apps/web/src/api/team.ts
+  h_7886559d21515a 1-15
+apps/web/src/components/requirements/RequirementFormDialog.vue
+  h_7886559d21515a 48-49,86,118,145-146,235-248,279-284
+apps/web/src/components/tasks/TaskFormDialog.vue
+  h_7886559d21515a 44-45,96,106,127-128,202-215,242-247
+apps/web/src/config/permissions.ts
+  h_7886559d21515a 125
+apps/web/src/layouts/AppLayout.vue
+  h_7886559d21515a 16-17,31
+apps/web/src/router/index.ts
+  h_7886559d21515a 13,52-57,158-168
+apps/web/src/types.ts
+  h_7886559d21515a 12-14,58,66,184,207,233-290,445,458
+apps/web/src/views/HomeView.vue
+  h_7886559d21515a 297-299,459-463
+apps/web/src/views/ReqDetailView.vue
+  h_7886559d21515a 116,213-218
+apps/web/src/views/StaffView.vue
+  h_7886559d21515a 37,52,71-142,235,250,279-280,289,367-370,405-411,439-446,478-533,580-596,635-653
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 2,86-96,627-632,673,691
+apps/web/src/views/TeamView.vue
+  h_7886559d21515a 1-522
+prisma/migrations/20261203120000_add_user_reports_to/migration.sql
+  h_7886559d21515a 1-5
+prisma/migrations/20261203130000_add_estimated_hours/migration.sql
+  h_7886559d21515a 1-5
+prisma/schema.prisma
+  h_7886559d21515a 19,25-29,31,33,99,132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "654f30e41a5fef0c30f940534b8fbc9260ad995b",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
