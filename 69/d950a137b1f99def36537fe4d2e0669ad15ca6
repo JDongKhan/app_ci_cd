@@ -1,0 +1,22 @@
+apps/api/src/tasks/tasks.controller.ts
+  h_7886559d21515a 35-40,44-49
+apps/web/src/api/tasks.ts
+  h_7886559d21515a 34-38,40,45-52
+apps/web/src/components/tasks/CommitDiffDialog.vue
+  h_7886559d21515a 11,67
+apps/web/src/components/tasks/CommitListDialog.vue
+  h_7886559d21515a 1-142
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 2,29,62-64,67,177-183,288-302,305-306,311-314,320,934-938,946-973,1065-1071,1075,1555-1570,1671-1729
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "69d950a137b1f99def36537fe4d2e0669ad15ca6",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
