@@ -1,0 +1,48 @@
+.gitignore
+  h_7886559d21515a 13
+apps/api/src/apps/apps.controller.ts
+  h_7886559d21515a 20-25
+apps/api/src/apps/apps.service.ts
+  h_7886559d21515a 4,38-41,51-59
+apps/api/src/common/git.service.ts
+  h_7886559d21515a 10-25,54-134,137,322-335,401
+apps/api/src/pipelines/pipelines.controller.ts
+  h_7886559d21515a 1,36-41
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 152-159,173-191
+apps/api/src/tasks/tasks.controller.ts
+  h_7886559d21515a 39-43
+apps/api/src/tasks/tasks.service.ts
+  h_7886559d21515a 130,142-144,181-268
+apps/web/src/api/apps.ts
+  h_7886559d21515a 9-13
+apps/web/src/api/pipelines.ts
+  h_7886559d21515a 12-15
+apps/web/src/api/tasks.ts
+  h_7886559d21515a 2,40-44
+apps/web/src/components/pipelines/PipelineFormDialog.vue
+  h_7886559d21515a 3-5,8,17,25-33,37-38,46-103,108-114,130-142,144-145,149,151-155,159-177,179-197,205,207,211-262,272-302,304-305
+apps/web/src/components/tasks/CommitDiffDialog.vue
+  h_7886559d21515a 1-246
+apps/web/src/types.ts
+  h_7886559d21515a 213-225
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 9,28,62-63,285-289,314-333,898-908,945-951,954,1041-1045,1506-1509
+package.json
+  h_7886559d21515a 11-12
+scripts/start.sh
+  h_7886559d21515a 1-100
+scripts/stop.sh
+  h_7886559d21515a 1-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "de56a2c50c068051f0086b8a0ac82d931a24500e",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
