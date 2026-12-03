@@ -294,6 +294,9 @@ onMounted(load);
               开发 {{ requirement.devOwner.name }} · 测试 {{ requirement.qaOwner.name }} ·
               产品 {{ requirement.pmOwner.name }}
             </small>
+            <small class="home-req-range">
+              起止 {{ formatDate(requirement.startAt) }} ~ {{ formatDate(requirement.dueAt) }}
+            </small>
           </span>
           <span class="home-req-side">
             <span class="task-status" :class="reqStatusClass(requirement.status)">
@@ -451,6 +454,11 @@ onMounted(load);
 .home-req-main small {
   color: var(--muted);
   font-size: 11px;
+}
+
+.home-req-range {
+  color: var(--ink-2) !important;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .home-req-side {

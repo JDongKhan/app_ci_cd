@@ -1,9 +1,12 @@
 import {
   IsDateString,
   IsIn,
+  IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength
 } from "class-validator";
 import { PRIORITIES, TASK_STATUSES } from "../../common/constants";
@@ -35,6 +38,12 @@ export class CreateTaskDto {
 
   @IsDateString()
   dueAt: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  estimatedHours?: number | null;
 }
 
 export class UpdateTaskDto {
@@ -61,6 +70,12 @@ export class UpdateTaskDto {
 
   @IsDateString()
   dueAt: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  estimatedHours?: number | null;
 }
 
 export class AdvanceTaskStatusDto {

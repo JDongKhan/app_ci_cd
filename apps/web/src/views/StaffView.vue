@@ -34,6 +34,7 @@ const filters = reactive({
 
 const users = ref<User[]>([]);
 const loading = ref(false);
+const viewMode = ref<"list" | "tree">("list");
 
 const dialogVisible = ref(false);
 const dialogMode = ref<"create" | "edit">("create");
@@ -48,6 +49,7 @@ const form = reactive({
   role: "dev" as Role,
   level: "l1" as Level | null,
   team: "",
+  reportsToId: "",
   active: true
 });
 
@@ -65,6 +67,78 @@ const roleFilterOptions = [
 const dialogTitle = computed(() =>
   dialogMode.value === "create" ? "新增人员" : `编辑人员 · ${editingUser.value?.name ?? ""}`
 );
+
+interface TreeRow {
+  user: User;
+  depth: number;
+}
+
+const treeRows = computed<TreeRow[]>(() => {
+  const knownIds = new Set(users.value.map((user) => user.id));
+  const children = new Map<string, User[]>();
+  const roots: User[] = [];
+
+  for (const user of users.value) {
+    if (user.reportsToId && knownIds.has(user.reportsToId)) {
+      const list = children.get(user.reportsToId) ?? [];
+      list.push(user);
+      children.set(user.reportsToId, list);
+    } else {
+      roots.push(user);
+    }
+  }
+
+  const rows: TreeRow[] = [];
+  const seen = new Set<string>();
+
+  const walk = (user: User, depth: number) => {
+    if (seen.has(user.id)) return;
+    seen.add(user.id);
+    rows.push({ user, depth });
+    for (const child of children.get(user.id) ?? []) {
+      walk(child, depth + 1);
+    }
+  };
+
+  roots.forEach((root) => walk(root, 0));
+  // 兜底：数据成环时把未遍历到的人平铺出来，避免页面丢人
+  users.value.forEach((user) => {
+    if (!seen.has(user.id)) walk(user, 0);
+  });
+
+  return rows;
+});
+
+function descendantIds(userId: string): Set<string> {
+  const result = new Set<string>();
+  const queue = [userId];
+
+  while (queue.length) {
+    const current = queue.shift() as string;
+    for (const user of users.value) {
+      if (user.reportsToId === current && !result.has(user.id)) {
+        result.add(user.id);
+        queue.push(user.id);
+      }
+    }
+  }
+
+  return result;
+}
+
+const managerOptions = computed(() => {
+  const blocked = new Set<string>();
+  if (editingUser.value) {
+    blocked.add(editingUser.value.id);
+    descendantIds(editingUser.value.id).forEach((id) => blocked.add(id));
+  }
+
+  return users.value.filter((user) => user.active && !blocked.has(user.id));
+});
+
+function treeRowKey(row: TreeRow): string {
+  return row.user.id;
+}
 
 const rules: FormRules = {
   account: [
@@ -158,6 +232,7 @@ function openCreate() {
   form.role = "dev";
   form.level = "l1";
   form.team = "";
+  form.reportsToId = "";
   form.active = true;
   dialogVisible.value = true;
   formRef.value?.clearValidate();
@@ -172,6 +247,7 @@ function openEdit(user: User) {
   form.role = user.role;
   form.level = user.level;
   form.team = user.team ?? "";
+  form.reportsToId = user.reportsToId ?? "";
   form.active = user.active;
   dialogVisible.value = true;
   formRef.value?.clearValidate();
@@ -200,7 +276,8 @@ async function submit() {
         name: form.name.trim(),
         role: form.role,
         level: form.role === "admin" ? null : form.level,
-        team: form.team.trim() || null
+        team: form.team.trim() || null,
+        reportsToId: form.reportsToId || null
       });
       ElMessage.success("人员已创建");
     } else if (editingUser.value) {
@@ -209,6 +286,7 @@ async function submit() {
         role: form.role,
         level: form.role === "admin" ? null : form.level,
         team: form.team.trim() || null,
+        reportsToId: form.reportsToId || null,
         active: form.active
       });
       ElMessage.success("人员信息已更新");
@@ -286,6 +364,10 @@ onMounted(load);
         </p>
       </div>
       <div class="head-actions">
+        <el-radio-group v-model="viewMode" size="small">
+          <el-radio-button value="list">列表</el-radio-button>
+          <el-radio-button value="tree">组织树</el-radio-button>
+        </el-radio-group>
         <el-button type="primary" :icon="Plus" @click="openCreate">新增人员</el-button>
       </div>
     </section>
@@ -320,7 +402,13 @@ onMounted(load);
     </section>
 
     <section v-loading="loading" class="table-card">
-      <el-table :data="users" stripe class="staff-table" empty-text="暂无人员">
+      <el-table
+        v-if="viewMode === 'list'"
+        :data="users"
+        stripe
+        class="staff-table"
+        empty-text="暂无人员"
+      >
         <el-table-column label="姓名 / 账号" min-width="180">
           <template #default="{ row }">
             <div class="person-cell">
@@ -346,6 +434,14 @@ onMounted(load);
 
         <el-table-column prop="team" label="团队" min-width="140">
           <template #default="{ row }">{{ row.team || "—" }}</template>
+        </el-table-column>
+
+        <el-table-column label="直属上级" min-width="120">
+          <template #default="{ row }">{{ row.reportsToName || "—" }}</template>
+        </el-table-column>
+
+        <el-table-column label="下属" width="90">
+          <template #default="{ row }">{{ row.directReportCount || "—" }}</template>
         </el-table-column>
 
         <el-table-column label="状态" width="100">
@@ -376,6 +472,62 @@ onMounted(load);
                 {{ row.active ? "停用" : "启用" }}
               </el-button>
             </div>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <el-table
+        v-else
+        :data="treeRows"
+        :row-key="treeRowKey"
+        class="staff-table"
+        empty-text="暂无人员"
+      >
+        <el-table-column label="成员" min-width="220">
+          <template #default="{ row }">
+            <div class="person-cell tree-cell" :style="{ paddingLeft: `${row.depth * 20}px` }">
+              <span class="tree-branch">{{ row.depth > 0 ? "└" : "" }}</span>
+              <span class="person-avatar">{{ row.user.name.slice(0, 1) }}</span>
+              <div>
+                <b>{{ row.user.name }}</b>
+                <div class="person-account">{{ row.user.account }}</div>
+              </div>
+            </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="角色 / 级别" min-width="140">
+          <template #default="{ row }">
+            <span class="role-tag" :class="`role-${row.user.role}`">
+              {{ ROLE_META[row.user.role as Role]?.label ?? row.user.role }}
+            </span>
+            <span class="level-text">{{ levelLabel(row.user) }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="团队" min-width="130">
+          <template #default="{ row }">{{ row.user.team || "—" }}</template>
+        </el-table-column>
+
+        <el-table-column label="直属上级" min-width="120">
+          <template #default="{ row }">{{ row.user.reportsToName || "—" }}</template>
+        </el-table-column>
+
+        <el-table-column label="下属" width="90">
+          <template #default="{ row }">{{ row.user.directReportCount || "—" }}</template>
+        </el-table-column>
+
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <span class="status-tag" :class="row.user.active ? 'on' : 'off'">
+              {{ row.user.active ? "启用" : "停用" }}
+            </span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="操作" width="100" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openEdit(row.user)">编辑</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -425,6 +577,23 @@ onMounted(load);
             <el-input v-model="form.team" placeholder="例如 出行 App 组" />
           </el-form-item>
 
+          <el-form-item label="直属上级">
+            <el-select
+              v-model="form.reportsToId"
+              class="full-width"
+              clearable
+              placeholder="不设置（顶层）"
+            >
+              <el-option
+                v-for="user in managerOptions"
+                :key="user.id"
+                :label="`${user.name}（${user.account}）`"
+                :value="user.id"
+              />
+            </el-select>
+            <span class="field-hint">支持多级汇报，不能选择本人或自己的下级。</span>
+          </el-form-item>
+
           <el-form-item v-if="dialogMode === 'edit'" label="账号状态">
             <el-switch v-model="form.active" active-text="启用" inactive-text="停用" />
           </el-form-item>
@@ -463,3 +632,22 @@ onMounted(load);
     </el-dialog>
   </div>
 </template>
+
+<style scoped>
+.tree-cell {
+  position: relative;
+}
+
+.tree-branch {
+  width: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  flex: 0 0 auto;
+}
+
+.field-hint {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+</style>

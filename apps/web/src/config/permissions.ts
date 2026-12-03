@@ -122,6 +122,7 @@ export interface MenuItem {
 export const MENU_ITEMS: MenuItem[] = [
   { key: "home", label: "首页 · 我的任务", route: "/", description: "我的任务与快捷入口" },
   { key: "board", label: "任务看板", route: "/board", description: "按任务状态查看交付进展" },
+  { key: "team", label: "我的团队", route: "/team", description: "直属成员的排期与统计" },
   { key: "reqs", label: "需求管理", route: "/reqs", description: "需求、负责人和任务拆分" },
   { key: "apps", label: "应用配置", route: "/apps", description: "仓库、分支、构建脚本与产物配置" },
   { key: "components", label: "组件管理", route: "/components", description: "应用依赖的组件与版本" },

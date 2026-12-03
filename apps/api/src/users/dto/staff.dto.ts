@@ -37,6 +37,10 @@ export class CreateStaffDto {
   @IsString()
   @MaxLength(64)
   team?: string | null;
+
+  @IsOptional()
+  @IsString()
+  reportsToId?: string | null;
 }
 
 export class UpdateStaffDto {
@@ -56,6 +60,10 @@ export class UpdateStaffDto {
   @IsString()
   @MaxLength(64)
   team?: string | null;
+
+  @IsOptional()
+  @IsString()
+  reportsToId?: string | null;
 
   @IsBoolean()
   active: boolean;

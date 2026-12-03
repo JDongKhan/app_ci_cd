@@ -10,6 +10,7 @@ import ComponentsView from "@/views/ComponentsView.vue";
 import ArtifactsView from "@/views/ArtifactsView.vue";
 import LogsView from "@/views/LogsView.vue";
 import BoardView from "@/views/BoardView.vue";
+import TeamView from "@/views/TeamView.vue";
 import ReqsView from "@/views/ReqsView.vue";
 import ReqDetailView from "@/views/ReqDetailView.vue";
 import TaskDetailView from "@/views/TaskDetailView.vue";
@@ -47,6 +48,12 @@ const router = createRouter({
           name: "board",
           component: BoardView,
           meta: { title: "任务看板", description: "按任务状态查看交付进展", permission: "board" }
+        },
+        {
+          path: "team",
+          name: "team",
+          component: TeamView,
+          meta: { title: "我的团队", description: "直属成员的排期与统计", permission: "team" }
         },
         {
           path: "reqs",
@@ -148,7 +155,17 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.permission && !auth.hasPermission(to.meta.permission)) {
-    return { path: "/403" };
+    // 权限可能已被调整或后端刚重启，重新拉取一次，避免使用登录时的旧权限
+    try {
+      await auth.loadMe();
+    } catch {
+      auth.logout();
+      return { path: "/login", query: { redirect: to.fullPath } };
+    }
+
+    if (!auth.hasPermission(to.meta.permission)) {
+      return { path: "/403" };
+    }
   }
 
   return true;

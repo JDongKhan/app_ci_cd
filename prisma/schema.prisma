@@ -16,17 +16,21 @@ model User {
   role         String
   level        String?
   team         String?
+  reportsToId  String?   @map("reports_to_id")
   active       Boolean   @default(true)
   lastLoginAt  DateTime? @map("last_login_at")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  devRequirements Requirement[]         @relation("RequirementDevOwner")
-  qaRequirements  Requirement[]         @relation("RequirementQaOwner")
-  pmRequirements  Requirement[]         @relation("RequirementPmOwner")
+  reportsTo       User?            @relation("UserReportsTo", fields: [reportsToId], references: [id])
+  reports         User[]           @relation("UserReportsTo")
+  devRequirements Requirement[]    @relation("RequirementDevOwner")
+  qaRequirements  Requirement[]    @relation("RequirementQaOwner")
+  pmRequirements  Requirement[]    @relation("RequirementPmOwner")
   qaMemberOf      RequirementQaMember[]
-  tasks           Task[]                @relation("TaskOwner")
+  tasks           Task[]           @relation("TaskOwner")
 
+  @@index([reportsToId])
   @@map("users")
 }
 
@@ -92,6 +96,7 @@ model Requirement {
   priority    String   @default("P1")
   startAt     DateTime @map("start_at")
   dueAt       DateTime @map("due_at")
+  estimatedHours Float? @map("estimated_hours")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -124,6 +129,7 @@ model Task {
   priority    String    @default("P1")
   startAt     DateTime  @map("start_at")
   dueAt       DateTime  @map("due_at")
+  estimatedHours Float? @map("estimated_hours")
   status      String    @default("none")
   statusAt    DateTime? @map("status_at")
   statusBy    String?   @map("status_by")

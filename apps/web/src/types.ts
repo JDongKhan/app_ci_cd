@@ -9,6 +9,9 @@ export interface User {
   role: Role;
   level: Level | null;
   team: string | null;
+  reportsToId: string | null;
+  reportsToName: string | null;
+  directReportCount: number;
   active: boolean;
   lastLoginAt: string | null;
   createdAt: string;
@@ -52,6 +55,7 @@ export interface CreateStaffPayload {
   role: Role;
   level?: Level | null;
   team?: string | null;
+  reportsToId?: string | null;
 }
 
 export interface UpdateStaffPayload {
@@ -59,6 +63,7 @@ export interface UpdateStaffPayload {
   role: Role;
   level?: Level | null;
   team?: string | null;
+  reportsToId?: string | null;
   active: boolean;
 }
 
@@ -176,6 +181,7 @@ export interface Requirement {
   priority: RequirementPriority;
   startAt: string;
   dueAt: string;
+  estimatedHours: number | null;
   createdAt: string;
   updatedAt: string;
   taskCount: number;
@@ -198,6 +204,7 @@ export interface TaskSummary {
   statusLabel: string;
   startAt: string;
   dueAt: string;
+  estimatedHours: number | null;
   overdueType: OverdueType;
   pipelineCount: number;
   progress: number;
@@ -221,6 +228,64 @@ export interface TaskCommitDiff extends TaskCommit {
   email: string;
   files: TaskCommitFile[];
   diff: string;
+}
+
+export interface TeamMember {
+  id: string;
+  account: string;
+  name: string;
+  role: Role;
+  level: Level | null;
+  team: string | null;
+}
+
+export interface TeamScheduleItem {
+  id: string;
+  title: string;
+  ownerId: string;
+  ownerName: string;
+  startAt: string;
+  dueAt: string;
+  status: TaskStatus;
+  statusLabel: string;
+  overdue: boolean;
+}
+
+export interface TeamStat {
+  memberId: string;
+  name: string;
+  activeTasks: number;
+  runningTasks: number;
+  overdueTasks: number;
+  completedThisMonth: number;
+  estimatedHours: number;
+  availableHours: number;
+  idleRate: number | null;
+  qaPassRate: number | null;
+}
+
+export interface TeamOverview {
+  weekStart: string;
+  weekEnd: string;
+  statsRange: {
+    type: "month" | "quarter";
+    start: string;
+    end: string;
+    workdays: number;
+    availableHours: number;
+  };
+  members: TeamMember[];
+  summary: {
+    memberCount: number;
+    runningTasks: number;
+    dueThisWeek: number;
+    overdueTasks: number;
+    estimatedHours: number;
+    availableHours: number;
+    idleRate: number | null;
+  };
+  schedule: TeamScheduleItem[];
+  stats: TeamStat[];
 }
 
 export interface TaskDetail extends TaskSummary {
@@ -377,6 +442,7 @@ export interface TaskPayload {
   priority: RequirementPriority;
   startAt: string;
   dueAt: string;
+  estimatedHours?: number | null;
 }
 
 export interface RequirementPayload {
@@ -389,6 +455,7 @@ export interface RequirementPayload {
   priority: RequirementPriority;
   startAt: string;
   dueAt: string;
+  estimatedHours?: number | null;
 }
 
 export interface RequirementOwnerOptions {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ArrowLeft, Delete, Edit, Plus } from "@element-plus/icons-vue";
@@ -82,6 +82,17 @@ const NEXT_ACTION: Record<string, { label: string; target: string; role: string 
 
 const nextAction = computed(() => (task.value ? NEXT_ACTION[task.value.status] : null));
 const taskStatus = computed(() => task.value?.status ?? "");
+
+// 任务负责人可编辑自己的任务；非负责人需要 L2/L3 开发或管理员
+const canEditTask = computed(() => {
+  if (!task.value) return false;
+  if (auth.isAdmin) return true;
+
+  const user = auth.user;
+  if (!user || user.role !== "dev") return false;
+
+  return task.value.owner.id === user.id || user.level !== "l1";
+});
 
 const MERGE_PERMISSION: Record<string, string> = {
   qa: "merge_qa",
@@ -613,6 +624,12 @@ async function removeTask() {
 
 onMounted(load);
 
+// 同一组件内直接切换任务 URL 时，需要重新加载对应任务
+watch(taskId, () => {
+  activeTab.value = "overview";
+  load();
+});
+
 onBeforeUnmount(() => {
   if (buildsTimer) clearInterval(buildsTimer);
 });
@@ -653,6 +670,7 @@ onBeforeUnmount(() => {
           <span>任务负责人 <b>{{ task.owner.name }}</b></span>
           <span>开始 <b>{{ formatDate(task.startAt) }}</b></span>
           <span>截止 <b>{{ formatDate(task.dueAt) }}</b></span>
+          <span>工时评估 <b>{{ task.estimatedHours ?? "—" }}{{ task.estimatedHours !== null ? " h" : "" }}</b></span>
           <span>CI 流水 <b>{{ task.pipelineCount }}</b></span>
           <span>进度 <b>{{ task.progress }}%</b></span>
         </div>
@@ -669,8 +687,8 @@ onBeforeUnmount(() => {
             {{ nextAction.label }}
           </el-button>
           <el-button
-            v-permission:disable="'task_create'"
             :icon="Edit"
+            :disabled="!canEditTask"
             @click="editVisible = true"
           >
             编辑任务

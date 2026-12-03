@@ -8,6 +8,7 @@ export const ACTION_ROLES: Record<string, readonly Role[]> = {
   req_create: ["pm"],
   task_create: ["dev"],
   req_member: ["qa"],
+  team: ["dev", "qa", "pm"],
   pipe_create: ["dev"],
   merge_qa: ["dev"],
   build_run: ["dev", "qa"],

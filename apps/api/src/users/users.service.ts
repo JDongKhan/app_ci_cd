@@ -43,6 +43,10 @@ export class UsersService {
 
     const users = await this.prisma.user.findMany({
       where,
+      include: {
+        reportsTo: { select: { id: true, name: true } },
+        _count: { select: { reports: true } }
+      },
       orderBy: [{ role: "asc" }, { level: "asc" }, { createdAt: "asc" }]
     });
 
@@ -58,6 +62,8 @@ export class UsersService {
       throw new ConflictException("账号已存在");
     }
 
+    await this.assertManager(dto.reportsToId);
+
     const user = await this.prisma.user.create({
       data: {
         account,
@@ -65,7 +71,8 @@ export class UsersService {
         name: dto.name.trim(),
         role: dto.role,
         level,
-        team: dto.team?.trim() || null
+        team: dto.team?.trim() || null,
+        reportsToId: dto.reportsToId || null
       }
     });
 
@@ -98,6 +105,8 @@ export class UsersService {
       throw new BadRequestException("系统至少需要保留一个启用的管理员");
     }
 
+    await this.assertManager(dto.reportsToId, id);
+
     const updated = await this.prisma.user.update({
       where: { id },
       data: {
@@ -105,6 +114,7 @@ export class UsersService {
         role: dto.role,
         level,
         team: dto.team?.trim() || null,
+        reportsToId: dto.reportsToId || null,
         active: dto.active
       }
     });
@@ -170,6 +180,49 @@ export class UsersService {
     });
   }
 
+  // 直属上级校验：不能是本人，也不能是自己的下级，避免汇报关系成环
+  private async assertManager(managerId?: string | null, selfId?: string) {
+    if (!managerId) return;
+
+    if (selfId && managerId === selfId) {
+      throw new BadRequestException("直属上级不能是本人");
+    }
+
+    const manager = await this.prisma.user.findUnique({
+      where: { id: managerId },
+      select: { id: true, active: true, reportsToId: true }
+    });
+
+    if (!manager) {
+      throw new BadRequestException("直属上级不存在");
+    }
+
+    if (!manager.active) {
+      throw new BadRequestException("直属上级已停用，不能作为汇报对象");
+    }
+
+    if (!selfId) return;
+
+    const visited = new Set<string>([manager.id]);
+    let cursor = manager.reportsToId;
+    let depth = 0;
+
+    while (cursor && depth < 50) {
+      if (cursor === selfId) {
+        throw new BadRequestException("不能把直属上级设置成自己的下级");
+      }
+      if (visited.has(cursor)) break;
+      visited.add(cursor);
+
+      const parent = await this.prisma.user.findUnique({
+        where: { id: cursor },
+        select: { reportsToId: true }
+      });
+      cursor = parent?.reportsToId ?? null;
+      depth += 1;
+    }
+  }
+
   private sanitize(user: {
     id: string;
     account: string;
@@ -177,6 +230,9 @@ export class UsersService {
     role: string;
     level: string | null;
     team: string | null;
+    reportsToId?: string | null;
+    reportsTo?: { id: string; name: string } | null;
+    _count?: { reports: number };
     active: boolean;
     lastLoginAt: Date | null;
     createdAt: Date;
@@ -189,6 +245,9 @@ export class UsersService {
       role: user.role,
       level: user.level,
       team: user.team,
+      reportsToId: user.reportsToId ?? null,
+      reportsToName: user.reportsTo?.name ?? null,
+      directReportCount: user._count?.reports ?? 0,
       active: user.active,
       lastLoginAt: user.lastLoginAt,
       createdAt: user.createdAt,

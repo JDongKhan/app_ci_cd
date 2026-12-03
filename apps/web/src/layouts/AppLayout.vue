@@ -13,7 +13,8 @@ import {
   Reading,
   SwitchButton,
   Tickets,
-  User
+  User,
+  UserFilled
 } from "@element-plus/icons-vue";
 import { useAuthStore } from "@/stores/auth";
 import { LEVEL_META, MENU_ITEMS, ROLE_META } from "@/config/permissions";
@@ -27,6 +28,7 @@ const sidebarOpen = ref(false);
 const iconMap: Record<string, Component> = {
   home: HomeFilled,
   board: Grid,
+  team: UserFilled,
   reqs: Document,
   apps: Monitor,
   components: Files,

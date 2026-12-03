@@ -11,6 +11,7 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { RequirementsModule } from "./requirements/requirements.module";
 import { RolesModule } from "./roles/roles.module";
 import { TasksModule } from "./tasks/tasks.module";
+import { TeamModule } from "./team/team.module";
 import { UsersModule } from "./users/users.module";
 
 @Module({
@@ -29,7 +30,8 @@ import { UsersModule } from "./users/users.module";
     PipelinesModule,
     BuildsModule,
     ArtifactsModule,
-    LogsModule
+    LogsModule,
+    TeamModule
   ],
   controllers: [HealthController]
 })

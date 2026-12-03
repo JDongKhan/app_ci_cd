@@ -286,14 +286,15 @@ export class TasksService {
         ownerId,
         priority: dto.priority || requirement.priority,
         startAt: new Date(dto.startAt),
-        dueAt: new Date(dto.dueAt)
+        dueAt: new Date(dto.dueAt),
+        estimatedHours: dto.estimatedHours ?? null
       },
       include: TASK_DETAIL_INCLUDE
     });
 
     return await this.sanitizeDetail(task);  }
 
-  async update(id: string, dto: UpdateTaskDto) {
+  async update(id: string, dto: UpdateTaskDto, user: AuthUser) {
     const task = await this.prisma.task.findFirst({
       where: { id, deletedAt: null }
     });
@@ -302,7 +303,12 @@ export class TasksService {
       throw new NotFoundException("任务不存在");
     }
 
+    this.assertTaskEditable(task, user);
+
     if (dto.ownerId && dto.ownerId !== task.ownerId) {
+      if (user.role !== "admin" && user.level === "l1") {
+        throw new ForbiddenException("L1 开发不能变更任务负责人");
+      }
       await this.assertActiveDev(dto.ownerId);
     }
 
@@ -314,7 +320,8 @@ export class TasksService {
         ownerId: dto.ownerId || task.ownerId,
         priority: dto.priority || task.priority,
         startAt: new Date(dto.startAt),
-        dueAt: new Date(dto.dueAt)
+        dueAt: new Date(dto.dueAt),
+        estimatedHours: dto.estimatedHours ?? null
       },
       include: TASK_DETAIL_INCLUDE
     });
@@ -418,6 +425,15 @@ export class TasksService {
     }
   }
 
+  // 任务负责人可编辑自己的任务；非负责人需要 L2/L3 开发或管理员
+  private assertTaskEditable(task: { ownerId: string }, user: AuthUser) {
+    if (user.role === "admin") return;
+    if (task.ownerId === user.id) return;
+    if (user.role === "dev" && user.level && user.level !== "l1") return;
+
+    throw new ForbiddenException("L1 开发只能编辑自己负责的任务");
+  }
+
   private async sanitizeDetail(task: TaskWithRelations) {
     const overdueType = taskOverdueType(task);
     const pipelines = await this.pipelinesService.listByTask(task.id);
@@ -452,6 +468,7 @@ export class TasksService {
     status: string;
     startAt: Date;
     dueAt: Date;
+    estimatedHours?: number | null;
     requirement?: { id: string; code: string; title: string };
     pipelines?: { merges: { stage: string; invalidatedAt: Date | null }[] }[];
   }) {
@@ -468,6 +485,7 @@ export class TasksService {
       statusLabel: taskStatusLabel(task.status),
       startAt: task.startAt,
       dueAt: task.dueAt,
+      estimatedHours: task.estimatedHours ?? null,
       overdueType: taskOverdueType(task),
       pipelineCount: pipelines.length,
       progress: averageProgress(pipelines)

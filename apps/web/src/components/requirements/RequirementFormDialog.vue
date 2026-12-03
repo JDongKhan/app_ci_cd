@@ -45,7 +45,8 @@ const form = reactive({
   pmOwnerId: "",
   priority: "P1" as RequirementPriority,
   startAt: "",
-  dueAt: ""
+  dueAt: "",
+  estimatedHours: null as number | null
 });
 
 const rules: FormRules = {
@@ -82,6 +83,7 @@ function resetForm() {
   form.priority = "P1";
   form.startAt = todayString();
   form.dueAt = "";
+  form.estimatedHours = null;
 }
 
 async function loadOptions() {
@@ -113,6 +115,7 @@ watch(
       form.priority = props.requirement.priority;
       form.startAt = toDateInput(props.requirement.startAt);
       form.dueAt = toDateInput(props.requirement.dueAt);
+      form.estimatedHours = props.requirement.estimatedHours ?? null;
     } else {
       resetForm();
     }
@@ -139,7 +142,8 @@ async function submit() {
     pmOwnerId: form.pmOwnerId,
     priority: form.priority,
     startAt: form.startAt,
-    dueAt: form.dueAt
+    dueAt: form.dueAt,
+    estimatedHours: form.estimatedHours ?? null
   };
 
   submitting.value = true;
@@ -228,6 +232,20 @@ async function submit() {
           />
         </el-form-item>
 
+        <el-form-item label="工时评估" prop="estimatedHours">
+          <el-input-number
+            v-model="form.estimatedHours"
+            class="full-width"
+            :min="0"
+            :max="100000"
+            :step="0.5"
+            :precision="1"
+            controls-position="right"
+            placeholder="预计投入小时"
+          />
+          <span class="field-hint">单位：小时，支持 0.5 小时</span>
+        </el-form-item>
+
         <el-form-item class="full-span" label="需求标题" prop="title">
           <el-input v-model="form.title" placeholder="一句话说清要交付什么" />
         </el-form-item>
@@ -257,5 +275,11 @@ async function submit() {
 <style scoped>
 .full-span {
   grid-column: 1 / -1;
+}
+
+.field-hint {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
 }
 </style>

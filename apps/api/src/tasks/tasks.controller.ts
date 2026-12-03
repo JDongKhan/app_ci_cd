@@ -57,8 +57,12 @@ export class TasksController {
 
   @Put(":id")
   @RequirePermissions("task_create")
-  update(@Param("id") id: string, @Body() dto: UpdateTaskDto) {
-    return this.tasksService.update(id, dto);
+  update(
+    @Param("id") id: string,
+    @Body() dto: UpdateTaskDto,
+    @CurrentUser() user: AuthUser
+  ) {
+    return this.tasksService.update(id, dto, user);
   }
 
   @Post(":id/status")

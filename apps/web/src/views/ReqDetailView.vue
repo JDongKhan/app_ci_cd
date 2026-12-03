@@ -113,6 +113,7 @@ onMounted(load);
           <span>产品负责人 <b>{{ requirement.pmOwner.name }}</b></span>
           <span>开始 <b>{{ formatDate(requirement.startAt) }}</b></span>
           <span>期望完成 <b>{{ formatDate(requirement.dueAt) }}</b></span>
+          <span>工时评估 <b>{{ requirement.estimatedHours ?? "—" }}{{ requirement.estimatedHours !== null ? " h" : "" }}</b></span>
           <span>任务 <b>{{ requirement.taskCount }}</b></span>
         </div>
 
@@ -207,6 +208,12 @@ onMounted(load);
 
           <el-table-column label="流水" width="80">
             <template #default="{ row }">{{ row.pipelineCount }}</template>
+          </el-table-column>
+
+          <el-table-column label="工时" width="90">
+            <template #default="{ row }">
+              {{ row.estimatedHours ?? "—" }}{{ row.estimatedHours !== null ? " h" : "" }}
+            </template>
           </el-table-column>
 
           <el-table-column label="截止" width="120">

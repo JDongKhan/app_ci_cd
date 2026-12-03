@@ -176,7 +176,8 @@ export class RequirementsService {
         pmOwnerId: owners.pm.id,
         priority: dto.priority,
         startAt: new Date(dto.startAt),
-        dueAt: new Date(dto.dueAt)
+        dueAt: new Date(dto.dueAt),
+        estimatedHours: dto.estimatedHours ?? null
       },
       include: REQUIREMENT_INCLUDE
     });
@@ -211,7 +212,8 @@ export class RequirementsService {
         pmOwnerId: owners.pm.id,
         priority: dto.priority,
         startAt: new Date(dto.startAt),
-        dueAt: new Date(dto.dueAt)
+        dueAt: new Date(dto.dueAt),
+        estimatedHours: dto.estimatedHours ?? null
       },
       include: REQUIREMENT_INCLUDE
     });
@@ -306,6 +308,7 @@ export class RequirementsService {
       priority: requirement.priority,
       startAt: requirement.startAt,
       dueAt: requirement.dueAt,
+      estimatedHours: requirement.estimatedHours,
       createdAt: requirement.createdAt,
       updatedAt: requirement.updatedAt,
       taskCount: requirement.tasks.length,
@@ -321,6 +324,7 @@ export class RequirementsService {
         statusLabel: taskStatusLabel(task.status),
         startAt: task.startAt,
         dueAt: task.dueAt,
+        estimatedHours: task.estimatedHours,
         overdueType: taskOverdueType(task),
         pipelineCount: task.pipelines.length,
         progress: averageProgress(task.pipelines)

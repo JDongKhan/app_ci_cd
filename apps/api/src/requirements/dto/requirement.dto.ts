@@ -2,9 +2,12 @@ import {
   IsArray,
   IsDateString,
   IsIn,
+  IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength
 } from "class-validator";
 import { PRIORITIES } from "../../common/constants";
@@ -44,6 +47,12 @@ export class CreateRequirementDto {
 
   @IsDateString()
   dueAt: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  estimatedHours?: number | null;
 }
 
 export class UpdateRequirementDto extends CreateRequirementDto {}
