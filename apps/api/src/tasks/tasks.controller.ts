@@ -32,13 +32,21 @@ export class TasksController {
   }
 
   @Get(":id/commits")
-  commits(@Param("id") id: string, @Query("limit") limit?: string) {
-    return this.tasksService.commits(id, Number(limit) || 20);
+  commits(
+    @Param("id") id: string,
+    @Query("limit") limit?: string,
+    @Query("pipelineId") pipelineId?: string
+  ) {
+    return this.tasksService.commits(id, Number(limit) || 20, pipelineId);
   }
 
   @Get(":id/commits/:sha")
-  commitDiff(@Param("id") id: string, @Param("sha") sha: string) {
-    return this.tasksService.commitDiff(id, sha);
+  commitDiff(
+    @Param("id") id: string,
+    @Param("sha") sha: string,
+    @Query("pipelineId") pipelineId?: string
+  ) {
+    return this.tasksService.commitDiff(id, sha, pipelineId);
   }
 
   @Post()

@@ -8,6 +8,7 @@ const props = defineProps<{
   modelValue: boolean;
   taskId: string;
   commitSha: string;
+  pipelineId?: string;
 }>();
 
 const emit = defineEmits<{
@@ -63,7 +64,7 @@ async function load() {
   info.value = null;
 
   try {
-    info.value = await getTaskCommitDiff(props.taskId, props.commitSha);
+    info.value = await getTaskCommitDiff(props.taskId, props.commitSha, props.pipelineId);
   } catch (err) {
     error.value = getErrorMessage(err, "加载提交内容失败");
   } finally {

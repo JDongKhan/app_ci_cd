@@ -31,14 +31,24 @@ export async function listBoard(): Promise<TaskSummary[]> {
   return data;
 }
 
-export async function listTaskCommits(id: string, limit = 20): Promise<TaskCommit[]> {
+export async function listTaskCommits(
+  id: string,
+  limit = 20,
+  pipelineId?: string
+): Promise<TaskCommit[]> {
   const { data } = await http.get<TaskCommit[]>(`/tasks/${id}/commits`, {
-    params: { limit }
+    params: { limit, ...(pipelineId ? { pipelineId } : {}) }
   });
   return data;
 }
 
-export async function getTaskCommitDiff(id: string, sha: string): Promise<TaskCommitDiff> {
-  const { data } = await http.get<TaskCommitDiff>(`/tasks/${id}/commits/${sha}`);
+export async function getTaskCommitDiff(
+  id: string,
+  sha: string,
+  pipelineId?: string
+): Promise<TaskCommitDiff> {
+  const { data } = await http.get<TaskCommitDiff>(`/tasks/${id}/commits/${sha}`, {
+    params: pipelineId ? { pipelineId } : {}
+  });
   return data;
 }

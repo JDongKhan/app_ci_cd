@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ArrowLeft, Delete, Edit, Plus } from "@element-plus/icons-vue";
@@ -26,6 +26,7 @@ import TaskFormDialog from "@/components/tasks/TaskFormDialog.vue";
 import PipelineFormDialog from "@/components/pipelines/PipelineFormDialog.vue";
 import BuildLogDialog from "@/components/builds/BuildLogDialog.vue";
 import CommitDiffDialog from "@/components/tasks/CommitDiffDialog.vue";
+import CommitListDialog from "@/components/tasks/CommitListDialog.vue";
 import type { BuildRecord, Pipeline, TaskCommit, TaskDetail } from "@/types";
 
 const props = defineProps<{
@@ -58,9 +59,12 @@ const buildForm = reactive({
   buildNumber: 1,
   channel: ""
 });
-const commits = ref<TaskCommit[]>([]);
+const pipelineCommits = ref<Record<string, TaskCommit[]>>({});
+const commitListVisible = ref(false);
+const commitListPipeline = ref<Pipeline | null>(null);
 const commitDiffVisible = ref(false);
 const activeCommitSha = ref("");
+const activeCommitPipelineId = ref("");
 let buildsTimer: ReturnType<typeof setInterval> | null = null;
 
 const taskId = computed(() => props.taskId || String(route.params.id || ""));
@@ -170,6 +174,13 @@ function hasStage(pipeline: Pipeline, stage: string): boolean {
   return pipeline.merges.some((merge) => merge.stage === stage && !merge.invalidatedAt);
 }
 
+// 合并记录只展示最近 2 条，完整记录仍可在详情数据中查看
+const RECENT_MERGE_LIMIT = 2;
+
+function recentMerges(pipeline: Pipeline) {
+  return pipeline.merges.slice(-RECENT_MERGE_LIMIT);
+}
+
 // 最近一次 QA 打包失败且仍对应当前 QA 合并；失败后重新合并过即视为过期，可以再打包
 function failedQaBuild(pipeline: Pipeline): boolean {
   const latest = pipeline.latestBuild;
@@ -274,28 +285,39 @@ async function loadBuilds() {
   }
 }
 
-async function loadCommits() {
-  try {
-    commits.value = await listTaskCommits(taskId.value, 20);
-  } catch {
-    commits.value = [];
-  }
+async function loadPipelineCommits() {
+  if (!task.value) return;
+
+  const entries = await Promise.all(
+    task.value.pipelines.map(async (pipeline) => {
+      try {
+        const list = await listTaskCommits(taskId.value, 2, pipeline.id);
+        return [pipeline.id, list] as const;
+      } catch {
+        return [pipeline.id, []] as const;
+      }
+    })
+  );
+
+  pipelineCommits.value = Object.fromEntries(entries);
 }
 
-function openCommitDiff(commit: TaskCommit) {
+function openCommitDiff(pipeline: Pipeline, commit: TaskCommit) {
+  activeCommitPipelineId.value = pipeline.id;
   activeCommitSha.value = commit.sha;
   commitDiffVisible.value = true;
 }
 
-watch(activeTab, (value) => {
-  if (value === "commits") loadCommits();
-});
+function openCommitList(pipeline: Pipeline) {
+  commitListPipeline.value = pipeline;
+  commitListVisible.value = true;
+}
 
 async function load() {
   loading.value = true;
   try {
     task.value = await getTask(taskId.value);
-    await loadBuilds();
+    await Promise.all([loadBuilds(), loadPipelineCommits()]);
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载任务详情失败"));
   } finally {
@@ -909,7 +931,11 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div v-if="pipeline.merges.length" class="merge-list">
-                  <div v-for="merge in pipeline.merges" :key="merge.id" class="merge-row">
+                  <div class="merge-list-head">
+                    <span>合并记录</span>
+                    <span class="merge-list-note">每次合并产生一条，最多展示最近 2 条</span>
+                  </div>
+                  <div v-for="merge in recentMerges(pipeline)" :key="merge.id" class="merge-row">
                     <span class="merge-stage">{{ merge.stage.toUpperCase() }}</span>
                     <code class="merge-branches">{{ merge.fromBranch }} → {{ merge.toBranch }}</code>
                     <span class="merge-sha">{{ merge.sha.slice(0, 7) }}</span>
@@ -917,41 +943,39 @@ onBeforeUnmount(() => {
                     <span class="merge-time">{{ formatDateTime(merge.mergedAt) }}</span>
                   </div>
                 </div>
+
+                <div class="pipe-commits">
+                  <div class="pipe-commits-head">
+                    <span class="pipe-commits-title">最近提交</span>
+                    <el-button link type="primary" @click="openCommitList(pipeline)">
+                      提交记录
+                    </el-button>
+                  </div>
+
+                  <div
+                    v-if="pipelineCommits[pipeline.id]?.length"
+                    class="pipe-commit-list"
+                  >
+                    <div
+                      v-for="commit in pipelineCommits[pipeline.id]"
+                      :key="commit.sha"
+                      class="pipe-commit-row"
+                    >
+                      <code class="pipe-commit-sha">{{ commit.sha.slice(0, 7) }}</code>
+                      <span class="pipe-commit-msg">{{ commit.message }}</span>
+                      <span class="pipe-commit-time">{{ formatCommitDate(commit.date) }}</span>
+                      <el-button link type="primary" @click="openCommitDiff(pipeline, commit)">
+                        Diff
+                      </el-button>
+                    </div>
+                  </div>
+                  <div v-else class="pipe-commit-empty">暂无提交记录</div>
+                </div>
               </article>
             </div>
 
             <div v-else class="tab-empty">
               还没有 CI 流水。新建流水后，任务进入开发中即可合并 QA。
-            </div>
-          </el-tab-pane>
-
-          <el-tab-pane label="提交记录" name="commits">
-            <el-table
-              v-if="commits.length"
-              :data="commits"
-              class="build-table"
-              empty-text="暂无提交"
-            >
-              <el-table-column label="提交" width="100">
-                <template #default="{ row }">
-                  <code class="commit-sha">{{ row.sha.slice(0, 7) }}</code>
-                </template>
-              </el-table-column>
-              <el-table-column prop="message" label="说明" min-width="260" show-overflow-tooltip />
-              <el-table-column prop="author" label="作者" width="120" />
-              <el-table-column label="时间" width="180">
-                <template #default="{ row }">{{ formatCommitDate(row.date) }}</template>
-              </el-table-column>
-              <el-table-column label="操作" width="110" fixed="right">
-                <template #default="{ row }">
-                  <el-button link type="primary" @click="openCommitDiff(row)">
-                    查看 Diff
-                  </el-button>
-                </template>
-              </el-table-column>
-            </el-table>
-            <div v-else class="tab-empty">
-              暂无提交记录。这里展示任务 Feature 分支在本地 workspace 中的最近 20 条 Git 提交。
             </div>
           </el-tab-pane>
 
@@ -1038,9 +1062,17 @@ onBeforeUnmount(() => {
       <TaskFormDialog v-model="editVisible" :task="task" @saved="onSaved" />
       <PipelineFormDialog v-model="pipelineVisible" :task="task" @saved="onPipelineSaved" />
       <BuildLogDialog v-model="buildLogVisible" :build="activeBuild" />
+      <CommitListDialog
+        v-model="commitListVisible"
+        :task-id="taskId"
+        :pipeline-id="commitListPipeline?.id ?? ''"
+        :pipeline-name="commitListPipeline?.name ?? ''"
+        :branch="commitListPipeline?.branch ?? ''"
+      />
       <CommitDiffDialog
         v-model="commitDiffVisible"
         :task-id="taskId"
+        :pipeline-id="activeCommitPipelineId"
         :commit-sha="activeCommitSha"
       />
 
@@ -1520,6 +1552,22 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 
+.merge-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.merge-list-note {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
 .merge-row {
   display: flex;
   align-items: center;
@@ -1620,7 +1668,65 @@ onBeforeUnmount(() => {
   text-align: right;
 }
 
-.commit-sha {
+.pipe-commits {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.pipe-commits-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.pipe-commits-title {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.pipe-commit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pipe-commit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.pipe-commit-sha {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+}
+
+.pipe-commit-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pipe-commit-time {
+  flex: none;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.pipe-commit-empty {
+  color: var(--muted);
   font-size: 11px;
 }
 </style>
