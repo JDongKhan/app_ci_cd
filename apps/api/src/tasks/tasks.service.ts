@@ -127,7 +127,7 @@ export class TasksService {
     return tasks.map((task) => this.sanitizeSummary(task));
   }
 
-  async commits(id: string, limit = 20) {
+  async commits(id: string, limit = 20, pipelineId?: string) {
     const task = await this.prisma.task.findFirst({
       where: { id, deletedAt: null },
       include: {
@@ -139,7 +139,9 @@ export class TasksService {
       throw new NotFoundException("任务不存在");
     }
 
-    const pipeline = task.pipelines[0];
+    const pipeline = pipelineId
+      ? task.pipelines.find((item) => item.id === pipelineId)
+      : task.pipelines[0];
     if (!pipeline) return [];
 
     const repoDir = path.join(workspaceRoot(), pipeline.appId);
@@ -173,6 +175,94 @@ export class TasksService {
         });
     } catch {
       return [];
+    }
+  }
+
+  async commitDiff(id: string, sha: string, pipelineId?: string) {
+    if (!/^[0-9a-f]{7,40}$/i.test(sha)) {
+      throw new BadRequestException("提交 SHA 不合法");
+    }
+
+    const task = await this.prisma.task.findFirst({
+      where: { id, deletedAt: null },
+      include: {
+        pipelines: { include: { app: true }, orderBy: { createdAt: "asc" } }
+      }
+    });
+
+    if (!task) {
+      throw new NotFoundException("任务不存在");
+    }
+
+    const pipeline = pipelineId
+      ? task.pipelines.find((item) => item.id === pipelineId)
+      : task.pipelines[0];
+    if (!pipeline) {
+      throw new NotFoundException("任务还没有对应的 CI 流水，暂时无法查看提交内容");
+    }
+
+    const repoDir = path.join(workspaceRoot(), pipeline.appId);
+
+    try {
+      await fs.access(path.join(repoDir, ".git"));
+    } catch {
+      throw new NotFoundException("本地工作区未初始化，暂时无法查看提交内容");
+    }
+
+    const git = (args: string[]) =>
+      execFileAsync("git", ["-C", repoDir, ...args], {
+        maxBuffer: 8 * 1024 * 1024,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat" }
+      });
+
+    try {
+      const meta = await git([
+        "show",
+        "-s",
+        "--format=%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%s",
+        sha
+      ]);
+
+      const [fullSha, shortSha, author, email, date, message] =
+        meta.stdout.trim().split("\x1f");
+
+      const numstat = await git(["show", "--numstat", "--format=", sha]);
+      const files = numstat.stdout
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => {
+          const first = line.indexOf("\t");
+          const second = line.indexOf("\t", first + 1);
+          const toNumber = (value: string) => (/^\d+$/.test(value) ? Number(value) : null);
+
+          return {
+            additions: toNumber(line.slice(0, first)),
+            deletions: toNumber(line.slice(first + 1, second)),
+            path: line.slice(second + 1)
+          };
+        });
+
+      const patch = await git([
+        "show",
+        "--patch",
+        "--format=",
+        "--no-color",
+        "--no-ext-diff",
+        sha
+      ]);
+
+      return {
+        sha: fullSha,
+        shortSha,
+        author,
+        email,
+        date,
+        message,
+        files,
+        diff: patch.stdout
+      };
+    } catch {
+      throw new NotFoundException("无法读取该提交，可能不在当前工作区");
     }
   }
 

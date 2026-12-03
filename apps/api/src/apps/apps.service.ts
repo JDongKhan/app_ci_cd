@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { BRANCH_STAGES, BranchStage } from "../common/constants";
+import { GitService } from "../common/git.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateAppDto, UpdateAppDto } from "./dto/app.dto";
 
@@ -34,7 +35,10 @@ const DEFAULT_BRANCHES: AppBranches = {
 
 @Injectable()
 export class AppsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly gitService: GitService
+  ) {}
 
   async list() {
     const apps = await this.prisma.app.findMany({
@@ -42,6 +46,15 @@ export class AppsService {
     });
 
     return apps.map((app) => this.sanitize(app));
+  }
+
+  async listBranches(id: string): Promise<string[]> {
+    const app = await this.prisma.app.findUnique({ where: { id } });
+    if (!app) {
+      throw new NotFoundException("应用不存在");
+    }
+
+    return this.gitService.listRecentBranches(app.id, app.repo, app.defaultBranch, 10);
   }
 
   async create(dto: CreateAppDto) {

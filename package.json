@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"pnpm --filter @shipflow/api dev\" \"pnpm --filter @shipflow/web dev\"",
+    "start:local": "bash scripts/start.sh",
+    "stop:local": "bash scripts/stop.sh",
     "dev:api": "pnpm --filter @shipflow/api dev",
     "dev:web": "pnpm --filter @shipflow/web dev",
     "build": "pnpm --filter @shipflow/api build && pnpm --filter @shipflow/web build",

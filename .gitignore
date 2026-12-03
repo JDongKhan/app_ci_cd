@@ -10,5 +10,6 @@ storage/
 workspace/
 .DS_Store
 *.log
+.run/
 .trae-html-share-packages
 ShipFlow-面试技术点整理.md

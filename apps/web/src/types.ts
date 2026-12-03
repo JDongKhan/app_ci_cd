@@ -210,6 +210,19 @@ export interface TaskCommit {
   message: string;
 }
 
+export interface TaskCommitFile {
+  path: string;
+  additions: number | null;
+  deletions: number | null;
+}
+
+export interface TaskCommitDiff extends TaskCommit {
+  shortSha: string;
+  email: string;
+  files: TaskCommitFile[];
+  diff: string;
+}
+
 export interface TaskDetail extends TaskSummary {
   description: string;
   requirement: { id: string; code: string; title: string };

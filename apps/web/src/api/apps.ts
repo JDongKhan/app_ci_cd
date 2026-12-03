@@ -6,6 +6,11 @@ export async function listApps(): Promise<AppRecord[]> {
   return data;
 }
 
+export async function listAppBranches(appId: string): Promise<string[]> {
+  const { data } = await http.get<string[]>(`/apps/${appId}/branches`);
+  return data;
+}
+
 export async function createApp(payload: AppPayload): Promise<AppRecord> {
   const { data } = await http.post<AppRecord>("/apps", payload);
   return data;

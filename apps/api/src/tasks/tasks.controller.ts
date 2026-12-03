@@ -36,6 +36,11 @@ export class TasksController {
     return this.tasksService.commits(id, Number(limit) || 20);
   }
 
+  @Get(":id/commits/:sha")
+  commitDiff(@Param("id") id: string, @Param("sha") sha: string) {
+    return this.tasksService.commitDiff(id, sha);
+  }
+
   @Post()
   @RequirePermissions("task_create")
   create(@Body() dto: CreateTaskDto) {

@@ -9,6 +9,10 @@ export async function createPipeline(
   return data;
 }
 
+export async function deletePipeline(id: string): Promise<void> {
+  await http.delete(`/pipelines/${id}`);
+}
+
 export async function mergePipeline(
   id: string,
   stage: "qa" | "uat" | "release" | "master"

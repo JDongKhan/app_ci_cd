@@ -7,6 +7,22 @@ import { workspaceRoot } from "./storage";
 
 const execFileAsync = promisify(execFile);
 
+function gitErrorText(error: unknown): string {
+  if (error && typeof error === "object" && "stderr" in error) {
+    const detail = String((error as { stderr?: unknown }).stderr || "").trim();
+    if (detail) {
+      return (
+        detail
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .pop() ?? detail
+      );
+    }
+  }
+  return error instanceof Error ? error.message : "未知错误";
+}
+
 // 同一应用的克隆任务共享，避免合并与打包并发时重复克隆同一个 workspace。
 const cloneLocks = new Map<string, Promise<void>>();
 
@@ -36,8 +52,89 @@ export class GitService {
   }
 
   /**
+   * 查询应用最近的远端分支，用于新建流水时的分支联想。
+   * 只克隆到本地 workspace，不修改任何分支；失败时返回空列表。
+   */
+  async listRecentBranches(
+    appId: string,
+    repo: string,
+    defaultBranch: string,
+    limit = 10
+  ): Promise<string[]> {
+    try {
+      await this.ensureWorkspace(appId, repo, defaultBranch);
+      await this.git(appId, ["fetch", "--all", "--prune", "--quiet"]).catch(() => {});
+
+      const result = await this.git(appId, [
+        "for-each-ref",
+        "--sort=-committerdate",
+        `--count=${limit}`,
+        "--format=%(refname:short)%09%(symref)",
+        "refs/remotes/origin"
+      ]);
+
+      // 第二列是符号引用指向（如 origin/HEAD -> origin/master），需要排除
+      const names = result.stdout
+        .split("\n")
+        .map((line) => line.split("\t"))
+        .filter(([name, symref]) => name && name.trim() && !symref)
+        .map(([name]) => name.trim().replace(/^origin\//, ""));
+
+      return names.filter((name, index) => names.indexOf(name) === index).slice(0, limit);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * 确保 Feature 分支存在：远端已有则直接复用；否则从默认分支创建并推送到远端。
+   */
+  async ensureFeatureBranch(
+    appId: string,
+    repo: string,
+    defaultBranch: string,
+    branch: string
+  ): Promise<{ created: boolean }> {
+    let exists = false;
+    try {
+      exists = await this.remoteBranchExists(repo, branch);
+    } catch (error) {
+      throw new Error(`无法访问仓库 ${repo}：${gitErrorText(error)}`);
+    }
+
+    if (exists) return { created: false };
+
+    await this.ensureWorkspace(appId, repo, defaultBranch);
+    await this.git(appId, ["fetch", "--all", "--prune", "--quiet"]).catch(() => {});
+
+    if (!(await this.refExists(appId, `origin/${branch}`))) {
+      if (!(await this.refExists(appId, branch))) {
+        const base = await this.firstExistingRef(appId, [
+          `origin/${defaultBranch}`,
+          defaultBranch,
+          "origin/HEAD"
+        ]);
+
+        if (!base) {
+          throw new Error(`仓库缺少默认分支 ${defaultBranch}，无法创建分支 ${branch}`);
+        }
+
+        await this.git(appId, ["branch", branch, base]);
+      }
+    }
+
+    try {
+      await this.git(appId, ["push", "-u", "origin", branch]);
+    } catch (error) {
+      throw new Error(`分支 ${branch} 推送到远端失败：${gitErrorText(error)}`);
+    }
+
+    return { created: true };
+  }
+
+  /**
    * 首次操作时按需克隆仓库；同一应用的并发请求共用一次克隆。
-   * 仓库只克隆到本地 workspace，不推送任何分支。
+   * 仓库只克隆到本地 workspace；仅新建 Feature 分支时会推送到远端。
    */
   async ensureWorkspace(appId: string, repo: string, _defaultBranch: string): Promise<void> {
     if (await this.isReady(appId)) return;
@@ -222,6 +319,20 @@ export class GitService {
     }
   }
 
+  private async remoteBranchExists(repo: string, branch: string): Promise<boolean> {
+    const { stdout } = await execFileAsync(
+      "git",
+      ["ls-remote", "--heads", repo, `refs/heads/${branch}`],
+      {
+        maxBuffer: 1024 * 1024,
+        timeout: 60 * 1000,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }
+      }
+    );
+
+    return Boolean(stdout.trim());
+  }
+
   private async resolveFeatureRef(appId: string, branch: string): Promise<string | null> {
     const candidates = [`origin/${branch}`, branch];
 
@@ -287,6 +398,7 @@ export class GitService {
       maxBuffer: 4 * 1024 * 1024,
       env: {
         ...process.env,
+        GIT_TERMINAL_PROMPT: "0",
         // 服务器环境通常没有配置 git 身份，合并提交会因缺少 author 而失败
         GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME ?? "ShipFlow",
         GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL ?? "shipflow@local",

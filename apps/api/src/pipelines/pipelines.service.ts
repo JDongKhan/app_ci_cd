@@ -141,28 +141,20 @@ export class PipelinesService {
 
     const branch = dto.branch.trim();
 
-    const existing = await this.prisma.pipeline.findMany({
-      where: { taskId },
-      include: { app: true },
-      orderBy: { createdAt: "asc" }
-    });
-
-    if (existing.length > 0) {
-      const first = existing[0];
-      if (first.branch !== branch) {
-        throw new BadRequestException("同一任务下所有流水必须使用相同的 Feature 分支");
-      }
-      if (first.app.repo !== app.repo) {
-        throw new BadRequestException("同一任务下所有流水必须使用相同的仓库");
-      }
-    }
-
     const duplicated = await this.prisma.pipeline.findUnique({
       where: { taskId_appId_branch: { taskId, appId: dto.appId, branch } }
     });
 
     if (duplicated) {
       throw new ConflictException("该任务下已存在同应用、同分支的流水");
+    }
+
+    try {
+      await this.gitService.ensureFeatureBranch(app.id, app.repo, app.defaultBranch, branch);
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error ? error.message : "Feature 分支创建失败"
+      );
     }
 
     const pipeline = await this.prisma.pipeline.create({
@@ -176,6 +168,25 @@ export class PipelinesService {
     });
 
     return this.serialize(pipeline);
+  }
+
+  async remove(id: string) {
+    const pipeline = await this.prisma.pipeline.findUnique({ where: { id } });
+    if (!pipeline) {
+      throw new NotFoundException("流水不存在");
+    }
+
+    const runningBuild = await this.prisma.build.findFirst({
+      where: { pipelineId: id, status: "running" }
+    });
+
+    if (runningBuild) {
+      throw new BadRequestException("流水正在打包，打包完成后再删除");
+    }
+
+    await this.prisma.pipeline.delete({ where: { id } });
+
+    return { ok: true };
   }
 
   async merge(id: string, stage: MergeStage, user: AuthUser) {

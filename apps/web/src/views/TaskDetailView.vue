@@ -6,6 +6,7 @@ import { ArrowLeft, Delete, Edit, Plus } from "@element-plus/icons-vue";
 import { deleteTask, getTask, listTaskCommits } from "@/api/tasks";
 import {
   advanceTaskStatus,
+  deletePipeline,
   mergePipeline,
   resolvePipeline,
   testReject,
@@ -24,6 +25,7 @@ import {
 import TaskFormDialog from "@/components/tasks/TaskFormDialog.vue";
 import PipelineFormDialog from "@/components/pipelines/PipelineFormDialog.vue";
 import BuildLogDialog from "@/components/builds/BuildLogDialog.vue";
+import CommitDiffDialog from "@/components/tasks/CommitDiffDialog.vue";
 import type { BuildRecord, Pipeline, TaskCommit, TaskDetail } from "@/types";
 
 const props = defineProps<{
@@ -57,6 +59,8 @@ const buildForm = reactive({
   channel: ""
 });
 const commits = ref<TaskCommit[]>([]);
+const commitDiffVisible = ref(false);
+const activeCommitSha = ref("");
 let buildsTimer: ReturnType<typeof setInterval> | null = null;
 
 const taskId = computed(() => props.taskId || String(route.params.id || ""));
@@ -278,6 +282,11 @@ async function loadCommits() {
   }
 }
 
+function openCommitDiff(commit: TaskCommit) {
+  activeCommitSha.value = commit.sha;
+  commitDiffVisible.value = true;
+}
+
 watch(activeTab, (value) => {
   if (value === "commits") loadCommits();
 });
@@ -300,6 +309,26 @@ function onSaved(next: TaskDetail) {
 
 async function onPipelineSaved() {
   await load();
+}
+
+async function removePipeline(pipeline: Pipeline) {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除流水「${pipeline.name}」（分支 ${pipeline.branch}）？删除后该流水的合并与打包记录一并移除。`,
+      "删除流水",
+      { type: "warning", confirmButtonText: "删除", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+
+  try {
+    await deletePipeline(pipeline.id);
+    ElMessage.success("流水已删除");
+    await load();
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "删除流水失败"));
+  }
 }
 
 async function advance() {
@@ -866,6 +895,17 @@ onBeforeUnmount(() => {
                   <span v-else-if="pipeline.status === 'done'" class="stage-hint">
                     流水已结束，可从构建记录查看日志
                   </span>
+                  <el-button
+                    v-permission="'pipe_create'"
+                    class="pipe-delete"
+                    size="small"
+                    type="danger"
+                    link
+                    :icon="Delete"
+                    @click="removePipeline(pipeline)"
+                  >
+                    删除流水
+                  </el-button>
                 </div>
 
                 <div v-if="pipeline.merges.length" class="merge-list">
@@ -902,9 +942,16 @@ onBeforeUnmount(() => {
               <el-table-column label="时间" width="180">
                 <template #default="{ row }">{{ formatCommitDate(row.date) }}</template>
               </el-table-column>
+              <el-table-column label="操作" width="110" fixed="right">
+                <template #default="{ row }">
+                  <el-button link type="primary" @click="openCommitDiff(row)">
+                    查看 Diff
+                  </el-button>
+                </template>
+              </el-table-column>
             </el-table>
             <div v-else class="tab-empty">
-              暂无提交记录。任务的 Feature 分支尚未接入本地 workspace，真实 Git 接入后会展示最近 20 条提交。
+              暂无提交记录。这里展示任务 Feature 分支在本地 workspace 中的最近 20 条 Git 提交。
             </div>
           </el-tab-pane>
 
@@ -991,6 +1038,11 @@ onBeforeUnmount(() => {
       <TaskFormDialog v-model="editVisible" :task="task" @saved="onSaved" />
       <PipelineFormDialog v-model="pipelineVisible" :task="task" @saved="onPipelineSaved" />
       <BuildLogDialog v-model="buildLogVisible" :build="activeBuild" />
+      <CommitDiffDialog
+        v-model="commitDiffVisible"
+        :task-id="taskId"
+        :commit-sha="activeCommitSha"
+      />
 
       <el-dialog
         v-model="buildDialogVisible"
@@ -1449,6 +1501,10 @@ onBeforeUnmount(() => {
 .stage-hint {
   color: var(--muted);
   font-size: 11px;
+}
+
+.pipe-delete {
+  margin-left: auto;
 }
 
 .build-failed-hint {

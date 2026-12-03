@@ -17,6 +17,12 @@ export class AppsController {
     return this.appsService.list();
   }
 
+  @Get(":id/branches")
+  @UseGuards(JwtAuthGuard)
+  branches(@Param("id") id: string) {
+    return this.appsService.listBranches(id);
+  }
+
   @Post()
   @UseGuards(JwtAuthGuard, AdminGuard)
   create(@Body() dto: CreateAppDto) {

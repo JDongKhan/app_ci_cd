@@ -1,5 +1,5 @@
 import { http } from "./http";
-import type { TaskCommit, TaskDetail, TaskPayload, TaskSummary } from "@/types";
+import type { TaskCommit, TaskCommitDiff, TaskDetail, TaskPayload, TaskSummary } from "@/types";
 
 export async function getTask(id: string): Promise<TaskDetail> {
   const { data } = await http.get<TaskDetail>(`/tasks/${id}`);
@@ -35,5 +35,10 @@ export async function listTaskCommits(id: string, limit = 20): Promise<TaskCommi
   const { data } = await http.get<TaskCommit[]>(`/tasks/${id}/commits`, {
     params: { limit }
   });
+  return data;
+}
+
+export async function getTaskCommitDiff(id: string, sha: string): Promise<TaskCommitDiff> {
+  const { data } = await http.get<TaskCommitDiff>(`/tasks/${id}/commits/${sha}`);
   return data;
 }
