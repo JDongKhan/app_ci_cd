@@ -41,7 +41,7 @@ const router = createRouter({
           path: "",
           name: "home",
           component: HomeView,
-          meta: { title: "首页 · 我的任务", description: "账号、权限与当前工作台", permission: "home" }
+          meta: { title: "我的任务", description: "账号、权限与当前工作台", permission: "home" }
         },
         {
           path: "board",
@@ -65,7 +65,7 @@ const router = createRouter({
           path: "reqs/:id",
           name: "req-detail",
           component: ReqDetailView,
-          meta: { title: "需求详情", description: "负责人、测试人员与任务", permission: "reqs" }
+          meta: { title: "需求详情", description: "负责人、测试人员与任务", permission: "home" }
         },
         {
           path: "tasks/:id",

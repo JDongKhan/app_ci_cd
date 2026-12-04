@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { ArrowLeft, Delete, Edit, Plus } from "@element-plus/icons-vue";
+import { ArrowLeft, Delete, Document, Edit, Plus } from "@element-plus/icons-vue";
 import { deleteTask, getTask, listTaskCommits } from "@/api/tasks";
 import {
   advanceTaskStatus,
@@ -77,6 +77,13 @@ const activeCommitPipelineId = ref("");
 let buildsTimer: ReturnType<typeof setInterval> | null = null;
 
 const taskId = computed(() => props.taskId || String(route.params.id || ""));
+const requirementHref = computed(() => {
+  if (!task.value) return "#";
+  return router.resolve({
+    name: "req-detail",
+    params: { id: task.value.requirement.id }
+  }).href;
+});
 const statusMeta = computed(() =>
   task.value ? TASK_STATUS_META[task.value.status] : null
 );
@@ -143,6 +150,11 @@ function formatDateTime(value: string): string {
 function formatCommitDate(value: string): string {
   if (!value) return "—";
   return new Date(value).toLocaleString("zh-CN", { hour12: false });
+}
+
+function mergedStagesOf(commit: TaskCommit) {
+  const merged = new Set(commit.mergedStages ?? []);
+  return PIPELINE_STAGES.filter((stage) => merged.has(stage.key));
 }
 
 function canRoleAct(role: string): boolean {
@@ -649,6 +661,16 @@ async function verify(pipeline: Pipeline, pass: boolean) {
   }
 }
 
+function openRequirement() {
+  if (!task.value) return;
+
+  const requirementId = task.value.requirement.id;
+  if (props.embedded) {
+    emit("close");
+  }
+  router.push(`/reqs/${requirementId}`);
+}
+
 async function removeTask() {
   if (!task.value) return;
 
@@ -704,7 +726,18 @@ onBeforeUnmount(() => {
       <section class="detail-card">
         <div class="detail-top">
           <div class="detail-main">
-            <div class="detail-code">{{ task.requirement.code }} · 任务</div>
+            <div class="detail-code">
+              <a
+                class="req-link"
+                :href="requirementHref"
+                target="_blank"
+                rel="noopener"
+                title="在新标签页打开需求详情"
+              >
+                {{ task.requirement.code }}
+              </a>
+              · 任务
+            </div>
             <h2 class="detail-title">{{ task.title }}</h2>
             <p class="detail-desc">{{ task.description || "暂无任务描述" }}</p>
           </div>
@@ -729,6 +762,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="detail-actions">
+          <el-button :icon="Document" @click="openRequirement">查看需求详情</el-button>
           <el-button v-if="auth.isAdmin" type="danger" plain :icon="Delete" @click="removeTask">
             删除任务
           </el-button>
@@ -1049,6 +1083,22 @@ onBeforeUnmount(() => {
                     >
                       <code class="pipe-commit-sha">{{ commit.sha.slice(0, 7) }}</code>
                       <span class="pipe-commit-msg">{{ commit.message }}</span>
+                      <span class="pipe-commit-merge">
+                        <span
+                          v-for="stage in mergedStagesOf(commit)"
+                          :key="stage.key"
+                          class="commit-merge-tag"
+                          :class="`stage-${stage.key}`"
+                        >
+                          {{ stage.label }}
+                        </span>
+                        <span
+                          v-if="!commit.mergedStages?.length"
+                          class="commit-merge-tag unmerged"
+                        >
+                          未合入
+                        </span>
+                      </span>
                       <span class="pipe-commit-time">{{ formatCommitDate(commit.date) }}</span>
                       <el-button link type="primary" @click="openCommitDiff(pipeline, commit)">
                         Diff
@@ -1322,6 +1372,15 @@ onBeforeUnmount(() => {
   color: var(--muted);
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11.5px;
+}
+
+.req-link {
+  color: var(--blue);
+  text-decoration: none;
+}
+
+.req-link:hover {
+  text-decoration: underline;
 }
 
 .detail-title {
@@ -1978,6 +2037,12 @@ onBeforeUnmount(() => {
   color: var(--ink-2);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pipe-commit-merge {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
 }
 
 .pipe-commit-time {

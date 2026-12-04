@@ -6,9 +6,12 @@ import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { RequirePermissions } from "../common/permissions.decorator";
 import { PermissionsGuard } from "../common/permissions.guard";
 import {
+  CreateRequirementCommentDto,
   CreateRequirementDto,
   UpdateQaMembersDto,
-  UpdateRequirementDto
+  UpdateRequirementDelegatesDto,
+  UpdateRequirementDto,
+  UpdateRequirementScheduleDto
 } from "./dto/requirement.dto";
 import { RequirementsService } from "./requirements.service";
 
@@ -53,15 +56,35 @@ export class RequirementsController {
   }
 
   @Get("owner-options")
-  @RequirePermissions("reqs")
+  @RequirePermissions("home")
   ownerOptions() {
     return this.requirementsService.ownerOptions();
   }
 
   @Get(":id")
-  @RequirePermissions("reqs")
-  detail(@Param("id") id: string) {
-    return this.requirementsService.detail(id);
+  @RequirePermissions("home")
+  detail(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.requirementsService.detail(id, user);
+  }
+
+  @Put(":id/schedule")
+  @RequirePermissions("home")
+  updateSchedule(
+    @Param("id") id: string,
+    @Body() dto: UpdateRequirementScheduleDto,
+    @CurrentUser() user: AuthUser
+  ) {
+    return this.requirementsService.updateSchedule(id, dto, user);
+  }
+
+  @Put(":id/delegates")
+  @RequirePermissions("home")
+  updateDelegates(
+    @Param("id") id: string,
+    @Body() dto: UpdateRequirementDelegatesDto,
+    @CurrentUser() user: AuthUser
+  ) {
+    return this.requirementsService.updateDelegates(id, dto, user);
   }
 
   @Post()
@@ -78,8 +101,28 @@ export class RequirementsController {
 
   @Put(":id/qa-members")
   @RequirePermissions("req_member")
-  updateQaMembers(@Param("id") id: string, @Body() dto: UpdateQaMembersDto) {
-    return this.requirementsService.updateQaMembers(id, dto.userIds);
+  updateQaMembers(
+    @Param("id") id: string,
+    @Body() dto: UpdateQaMembersDto,
+    @CurrentUser() user: AuthUser
+  ) {
+    return this.requirementsService.updateQaMembers(id, dto.userIds, user);
+  }
+
+  @Get(":id/comments")
+  @RequirePermissions("home")
+  comments(@Param("id") id: string) {
+    return this.requirementsService.comments(id);
+  }
+
+  @Post(":id/comments")
+  @RequirePermissions("home")
+  addComment(
+    @Param("id") id: string,
+    @Body() dto: CreateRequirementCommentDto,
+    @CurrentUser() user: AuthUser
+  ) {
+    return this.requirementsService.addComment(id, dto.content, user);
   }
 }
 

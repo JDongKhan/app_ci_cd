@@ -296,7 +296,7 @@ onMounted(load);
               产品 {{ requirement.pmOwner.name }}
             </small>
             <small class="home-req-range">
-              起止 {{ formatDate(requirement.startAt) }} ~ {{ formatDate(requirement.dueAt) }}
+              期望时间 {{ formatDate(requirement.dueAt) }}
             </small>
           </span>
           <span class="home-req-side">

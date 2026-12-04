@@ -4,9 +4,11 @@ import { ElMessage, type FormInstance, type FormRules } from "element-plus";
 import {
   createRequirement,
   getOwnerOptions,
+  listRequirements,
   updateRequirement
 } from "@/api/requirements";
 import { getErrorMessage } from "@/api/http";
+import RichTextEditor from "@/components/common/RichTextEditor.vue";
 import type {
   Requirement,
   RequirementOwnerOptions,
@@ -35,6 +37,7 @@ const formRef = ref<FormInstance>();
 const submitting = ref(false);
 const optionsLoading = ref(false);
 const options = ref<RequirementOwnerOptions>({ dev: [], qa: [], pm: [] });
+const requirementOptions = ref<Requirement[]>([]);
 
 const form = reactive({
   code: "",
@@ -43,10 +46,9 @@ const form = reactive({
   devOwnerId: "",
   qaOwnerId: "",
   pmOwnerId: "",
+  relatedRequirementIds: [] as string[],
   priority: "P1" as RequirementPriority,
-  startAt: "",
-  dueAt: "",
-  estimatedHours: null as number | null
+  dueAt: ""
 });
 
 const rules: FormRules = {
@@ -58,19 +60,12 @@ const rules: FormRules = {
   qaOwnerId: [{ required: true, message: "请选择测试负责人", trigger: "change" }],
   pmOwnerId: [{ required: true, message: "请选择产品负责人", trigger: "change" }],
   priority: [{ required: true, message: "请选择优先级", trigger: "change" }],
-  startAt: [{ required: true, message: "请选择开始时间", trigger: "change" }],
-  dueAt: [{ required: true, message: "请选择结束时间", trigger: "change" }]
+  dueAt: [{ required: true, message: "请选择期望时间", trigger: "change" }]
 };
 
 function toDateInput(value: string): string {
   if (!value) return "";
   return value.slice(0, 10);
-}
-
-function todayString(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
 }
 
 function resetForm() {
@@ -80,16 +75,22 @@ function resetForm() {
   form.devOwnerId = "";
   form.qaOwnerId = "";
   form.pmOwnerId = "";
+  form.relatedRequirementIds = [];
   form.priority = "P1";
-  form.startAt = todayString();
   form.dueAt = "";
-  form.estimatedHours = null;
 }
 
 async function loadOptions() {
   optionsLoading.value = true;
   try {
-    options.value = await getOwnerOptions();
+    const [ownerOptions, requirementList] = await Promise.all([
+      getOwnerOptions(),
+      listRequirements()
+    ]);
+    options.value = ownerOptions;
+    requirementOptions.value = requirementList.filter(
+      (item) => item.id !== props.requirement?.id
+    );
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载负责人列表失败"));
   } finally {
@@ -112,10 +113,11 @@ watch(
       form.devOwnerId = props.requirement.devOwner.id;
       form.qaOwnerId = props.requirement.qaOwner.id;
       form.pmOwnerId = props.requirement.pmOwner.id;
+      form.relatedRequirementIds = props.requirement.relatedRequirements.map(
+        (item) => item.id
+      );
       form.priority = props.requirement.priority;
-      form.startAt = toDateInput(props.requirement.startAt);
       form.dueAt = toDateInput(props.requirement.dueAt);
-      form.estimatedHours = props.requirement.estimatedHours ?? null;
     } else {
       resetForm();
     }
@@ -128,11 +130,6 @@ async function submit() {
   const valid = await formRef.value.validate().catch(() => false);
   if (!valid) return;
 
-  if (form.dueAt < form.startAt) {
-    ElMessage.warning("结束时间不能早于开始时间");
-    return;
-  }
-
   const payload = {
     code: form.code.trim() || undefined,
     title: form.title.trim(),
@@ -141,9 +138,8 @@ async function submit() {
     qaOwnerId: form.qaOwnerId,
     pmOwnerId: form.pmOwnerId,
     priority: form.priority,
-    startAt: form.startAt,
     dueAt: form.dueAt,
-    estimatedHours: form.estimatedHours ?? null
+    relatedRequirementIds: form.relatedRequirementIds
   };
 
   submitting.value = true;
@@ -212,38 +208,37 @@ async function submit() {
           </el-select>
         </el-form-item>
 
-        <el-form-item label="开始时间" prop="startAt">
-          <el-date-picker
-            v-model="form.startAt"
+        <el-form-item class="full-span" label="关联需求">
+          <el-select
+            v-model="form.relatedRequirementIds"
             class="full-width"
-            type="date"
-            value-format="YYYY-MM-DD"
-            placeholder="计划开始"
-          />
+            multiple
+            filterable
+            collapse-tags
+            collapse-tags-tooltip
+            placeholder="选择关联需求"
+          >
+            <el-option
+              v-for="item in requirementOptions"
+              :key="item.id"
+              :label="`${item.code} · ${item.title}`"
+              :value="item.id"
+            />
+          </el-select>
+          <span class="field-hint">
+            关联需求及其开发、测试信息会一起展示在需求详情的「团队协作」中。
+          </span>
         </el-form-item>
 
-        <el-form-item label="结束时间" prop="dueAt">
+        <el-form-item label="期望时间" prop="dueAt">
           <el-date-picker
             v-model="form.dueAt"
             class="full-width"
             type="date"
             value-format="YYYY-MM-DD"
-            placeholder="计划结束"
+            placeholder="期望交付时间"
           />
-        </el-form-item>
-
-        <el-form-item label="工时评估" prop="estimatedHours">
-          <el-input-number
-            v-model="form.estimatedHours"
-            class="full-width"
-            :min="0"
-            :max="100000"
-            :step="0.5"
-            :precision="1"
-            controls-position="right"
-            placeholder="预计投入小时"
-          />
-          <span class="field-hint">单位：小时，支持 0.5 小时</span>
+          <span class="field-hint">研发和测试的开始/结束时间由各自负责人在需求详情里填写。</span>
         </el-form-item>
 
         <el-form-item class="full-span" label="需求标题" prop="title">
@@ -251,13 +246,9 @@ async function submit() {
         </el-form-item>
 
         <el-form-item class="full-span" label="需求描述">
-          <el-input
+          <RichTextEditor
             v-model="form.description"
-            type="textarea"
-            :rows="3"
-            maxlength="2000"
-            show-word-limit
-            placeholder="背景、验收标准、涉及端…"
+            placeholder="背景、验收标准、涉及端…支持加粗、斜体、列表等格式"
           />
         </el-form-item>
       </div>

@@ -45,7 +45,7 @@ function onTaskClosed() {
   <el-drawer
     v-model="visible"
     title="需求详情"
-    size="760px"
+    size="min(1200px, 92vw)"
     append-to-body
     destroy-on-close
     class="detail-drawer"

@@ -166,13 +166,46 @@ export class TasksService {
         { maxBuffer: 1024 * 1024 }
       );
 
-      return stdout
+      const commits = stdout
         .split("\n")
         .filter(Boolean)
         .map((line) => {
           const [sha, author, date, message] = line.split("\x1f");
           return { sha, author, date, message };
         });
+
+      // 每个阶段只取最近一次有效合并，判断提交是否已包含在目标分支里
+      const merges = await this.prisma.pipelineMerge.findMany({
+        where: { pipelineId: pipeline.id, invalidatedAt: null },
+        orderBy: { mergedAt: "asc" }
+      });
+      const latestByStage = new Map<string, string>();
+      for (const merge of merges) {
+        latestByStage.set(merge.stage, merge.sha);
+      }
+
+      const mergedCommits = new Map<string, Set<string>>();
+      for (const [stage, sha] of latestByStage) {
+        try {
+          const { stdout: rev } = await execFileAsync(
+            "git",
+            ["-C", repoDir, "rev-list", sha],
+            { maxBuffer: 8 * 1024 * 1024 }
+          );
+          mergedCommits.set(stage, new Set(rev.split("\n").filter(Boolean)));
+        } catch {
+          // 合入提交不在本地工作区时忽略该阶段
+        }
+      }
+
+      const stageOrder = ["qa", "uat", "release", "master"];
+
+      return commits.map((commit) => ({
+        ...commit,
+        mergedStages: stageOrder.filter((stage) =>
+          mergedCommits.get(stage)?.has(commit.sha)
+        )
+      }));
     } catch {
       return [];
     }
@@ -266,7 +299,7 @@ export class TasksService {
     }
   }
 
-  async create(dto: CreateTaskDto) {
+  async create(dto: CreateTaskDto, user: AuthUser) {
     const requirement = await this.prisma.requirement.findUnique({
       where: { id: dto.reqId }
     });
@@ -274,6 +307,8 @@ export class TasksService {
     if (!requirement) {
       throw new BadRequestException("需求不存在");
     }
+
+    await this.assertCanCreateTask(requirement, user);
 
     const ownerId = dto.ownerId || requirement.devOwnerId;
     await this.assertActiveDev(ownerId);
@@ -303,7 +338,7 @@ export class TasksService {
       throw new NotFoundException("任务不存在");
     }
 
-    this.assertTaskEditable(task, user);
+    await this.assertTaskEditable(task, user);
 
     if (dto.ownerId && dto.ownerId !== task.ownerId) {
       if (user.role !== "admin" && user.level === "l1") {
@@ -426,13 +461,44 @@ export class TasksService {
     }
   }
 
-  // 任务负责人可编辑自己的任务；非负责人需要 L2/L3 开发或管理员
-  private assertTaskEditable(task: { ownerId: string }, user: AuthUser) {
+  // 任务负责人可编辑自己的任务；非负责人需要 L2/L3 开发、管理员或该需求的开发代理
+  private async assertTaskEditable(
+    task: { ownerId: string; reqId: string },
+    user: AuthUser
+  ) {
     if (user.role === "admin") return;
     if (task.ownerId === user.id) return;
     if (user.role === "dev" && user.level && user.level !== "l1") return;
+    if (await this.isRequirementDelegate(task.reqId, user.id, "dev")) return;
 
     throw new ForbiddenException("L1 开发只能编辑自己负责的任务");
+  }
+
+  // 开发负责人或该需求的开发代理可以拆任务；L2/L3 开发保留原有权限
+  private async assertCanCreateTask(
+    requirement: { id: string; devOwnerId: string },
+    user: AuthUser
+  ) {
+    if (user.role === "admin") return;
+    if (user.role !== "dev") {
+      throw new ForbiddenException("只有开发可以创建任务");
+    }
+    if (requirement.devOwnerId === user.id) return;
+    if (user.level && user.level !== "l1") return;
+    if (await this.isRequirementDelegate(requirement.id, user.id, "dev")) return;
+
+    throw new ForbiddenException("只有开发负责人或该需求的开发代理可以创建任务");
+  }
+
+  private async isRequirementDelegate(
+    requirementId: string,
+    userId: string,
+    scope: "dev" | "qa"
+  ): Promise<boolean> {
+    const row = await this.prisma.requirementDelegate.findFirst({
+      where: { requirementId, userId, scope }
+    });
+    return Boolean(row);
   }
 
   private async sanitizeDetail(task: TaskWithRelations) {

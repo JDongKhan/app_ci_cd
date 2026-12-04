@@ -1,6 +1,7 @@
 import { http } from "./http";
 import type {
   Requirement,
+  RequirementComment,
   RequirementOwnerOptions,
   RequirementPayload
 } from "@/types";
@@ -43,12 +44,62 @@ export async function updateRequirement(
   return data;
 }
 
-export async function updateQaMembers(id: string, userIds: string[]): Promise<Requirement> {
-  const { data } = await http.put<Requirement>(`/requirements/${id}/qa-members`, { userIds });
+export interface RequirementSchedulePayload {
+  devStartAt?: string | null;
+  devEndAt?: string | null;
+  devHours?: number | null;
+  qaStartAt?: string | null;
+  qaEndAt?: string | null;
+  qaHours?: number | null;
+}
+
+export async function updateRequirementSchedule(
+  id: string,
+  payload: RequirementSchedulePayload
+): Promise<Requirement> {
+  const { data } = await http.put<Requirement>(`/requirements/${id}/schedule`, payload);
+  return data;
+}
+
+export async function updateRequirementDelegates(
+  id: string,
+  payload: { devUserIds?: string[]; qaUserIds?: string[] }
+): Promise<Requirement> {
+  const { data } = await http.put<Requirement>(`/requirements/${id}/delegates`, payload);
+  return data;
+}
+
+export async function updateRequirementQaMembers(
+  id: string,
+  userIds: string[]
+): Promise<Requirement> {
+  const { data } = await http.put<Requirement>(`/requirements/${id}/qa-members`, {
+    userIds
+  });
   return data;
 }
 
 export async function listMyRequirements(): Promise<Requirement[]> {
   const { data } = await http.get<Requirement[]>("/my-requirements");
+  return data;
+}
+
+export async function listRequirementComments(
+  requirementId: string
+): Promise<RequirementComment[]> {
+  const { data } = await http.get<RequirementComment[]>(
+    `/requirements/${requirementId}/comments`
+  );
+  return data;
+}
+
+export async function createRequirementComment(
+  requirementId: string,
+  content: string
+): Promise<RequirementComment> {
+  const { data } = await http.post<RequirementComment>(
+    `/requirements/${requirementId}/comments`,
+    { content }
+  );
   return data;
 }

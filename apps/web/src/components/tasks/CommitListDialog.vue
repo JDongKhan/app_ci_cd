@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { getErrorMessage } from "@/api/http";
 import { listTaskCommits } from "@/api/tasks";
+import { PIPELINE_STAGES } from "@/config/pipelines";
 import CommitDiffDialog from "@/components/tasks/CommitDiffDialog.vue";
 import type { TaskCommit } from "@/types";
 
@@ -31,6 +32,11 @@ const activeSha = ref("");
 function formatCommitDate(value: string): string {
   if (!value) return "—";
   return new Date(value).toLocaleString("zh-CN", { hour12: false });
+}
+
+function mergedStagesOf(commit: TaskCommit) {
+  const merged = new Set(commit.mergedStages ?? []);
+  return PIPELINE_STAGES.filter((stage) => merged.has(stage.key));
 }
 
 async function load() {
@@ -89,6 +95,23 @@ watch(
         </template>
       </el-table-column>
       <el-table-column prop="message" label="说明" min-width="260" show-overflow-tooltip />
+      <el-table-column label="合入状态" width="190">
+        <template #default="{ row }">
+          <div class="commit-merge-tags">
+            <span
+              v-for="stage in mergedStagesOf(row)"
+              :key="stage.key"
+              class="commit-merge-tag"
+              :class="`stage-${stage.key}`"
+            >
+              {{ stage.label }}
+            </span>
+            <span v-if="!row.mergedStages?.length" class="commit-merge-tag unmerged">
+              未合入
+            </span>
+          </div>
+        </template>
+      </el-table-column>
       <el-table-column prop="author" label="作者" width="120" />
       <el-table-column label="时间" width="180">
         <template #default="{ row }">{{ formatCommitDate(row.date) }}</template>
@@ -132,6 +155,12 @@ watch(
 
 .commit-sha {
   font-size: 11px;
+}
+
+.commit-merge-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .commit-error {

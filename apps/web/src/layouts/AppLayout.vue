@@ -17,7 +17,7 @@ import {
   UserFilled
 } from "@element-plus/icons-vue";
 import { useAuthStore } from "@/stores/auth";
-import { LEVEL_META, MENU_ITEMS, ROLE_META } from "@/config/permissions";
+import { LEVEL_META, MENU_GROUPS, ROLE_META } from "@/config/permissions";
 
 const route = useRoute();
 const router = useRouter();
@@ -39,7 +39,13 @@ const iconMap: Record<string, Component> = {
   spec: Reading
 };
 
-const visibleMenus = computed(() => MENU_ITEMS.filter((item) => auth.hasPermission(item.key)));
+const visibleGroups = computed(() =>
+  MENU_GROUPS.map((group) => ({
+    key: group.key,
+    label: group.label,
+    items: group.items.filter((item) => auth.hasPermission(item.key))
+  })).filter((group) => group.items.length > 0)
+);
 
 const roleLabel = computed(() => (auth.user ? ROLE_META[auth.user.role]?.label ?? auth.user.role : ""));
 const levelLabel = computed(() => {
@@ -78,20 +84,22 @@ watch(
         </div>
       </div>
 
-      <div class="nav-label">工作台</div>
       <nav class="side-nav">
-        <router-link
-          v-for="item in visibleMenus"
-          :key="item.key"
-          :to="item.route"
-          class="nav-item"
-          :class="{ active: isActive(item.route) }"
-        >
-          <el-icon class="nav-icon">
-            <component :is="iconMap[item.key]" />
-          </el-icon>
-          <span>{{ item.label }}</span>
-        </router-link>
+        <template v-for="group in visibleGroups" :key="group.key">
+          <div class="nav-label">{{ group.label }}</div>
+          <router-link
+            v-for="item in group.items"
+            :key="item.key"
+            :to="item.route"
+            class="nav-item"
+            :class="{ active: isActive(item.route) }"
+          >
+            <el-icon class="nav-icon">
+              <component :is="iconMap[item.key]" />
+            </el-icon>
+            <span>{{ item.label }}</span>
+          </router-link>
+        </template>
       </nav>
 
       <div class="sidebar-foot">

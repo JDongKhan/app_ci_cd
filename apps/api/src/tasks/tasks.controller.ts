@@ -51,8 +51,8 @@ export class TasksController {
 
   @Post()
   @RequirePermissions("task_create")
-  create(@Body() dto: CreateTaskDto) {
-    return this.tasksService.create(dto);
+  create(@Body() dto: CreateTaskDto, @CurrentUser() user: AuthUser) {
+    return this.tasksService.create(dto, user);
   }
 
   @Put(":id")

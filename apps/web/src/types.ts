@@ -190,6 +190,35 @@ export interface Person {
   name: string;
   role: Role;
   level: Level | null;
+  team?: string | null;
+}
+
+export interface RequirementDelegate {
+  id: string;
+  scope: "dev" | "qa";
+  user: Person;
+}
+
+export interface RelatedRequirement {
+  id: string;
+  code: string;
+  title: string;
+  priority: RequirementPriority;
+  startAt: string;
+  dueAt: string;
+  devStartAt: string | null;
+  devEndAt: string | null;
+  qaStartAt: string | null;
+  qaEndAt: string | null;
+  devHours: number | null;
+  qaHours: number | null;
+  devOwner: Person;
+  qaOwner: Person;
+  qaMembers: Person[];
+  delegates: RequirementDelegate[];
+  taskOwners: Person[];
+  status: string;
+  statusLabel: string;
 }
 
 export interface Requirement {
@@ -201,16 +230,30 @@ export interface Requirement {
   qaOwner: Person;
   pmOwner: Person;
   qaMembers: Person[];
+  delegates: RequirementDelegate[];
   priority: RequirementPriority;
   startAt: string;
   dueAt: string;
-  estimatedHours: number | null;
+  devStartAt: string | null;
+  devEndAt: string | null;
+  qaStartAt: string | null;
+  qaEndAt: string | null;
+  devHours: number | null;
+  qaHours: number | null;
   createdAt: string;
   updatedAt: string;
   taskCount: number;
   status: string;
   statusLabel: string;
   tasks: TaskSummary[];
+  relatedRequirements: RelatedRequirement[];
+}
+
+export interface RequirementComment {
+  id: string;
+  content: string;
+  createdAt: string;
+  author: Person;
 }
 
 export type TaskStatus = "none" | "dev" | "ready" | "testing" | "release" | "done";
@@ -238,6 +281,7 @@ export interface TaskCommit {
   author: string;
   date: string;
   message: string;
+  mergedStages?: string[];
 }
 
 export interface TaskCommitFile {
@@ -511,9 +555,9 @@ export interface RequirementPayload {
   qaOwnerId: string;
   pmOwnerId: string;
   priority: RequirementPriority;
-  startAt: string;
+  startAt?: string;
   dueAt: string;
-  estimatedHours?: number | null;
+  relatedRequirementIds?: string[];
 }
 
 export interface RequirementOwnerOptions {

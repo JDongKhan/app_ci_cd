@@ -29,6 +29,9 @@ model User {
   pmRequirements  Requirement[]    @relation("RequirementPmOwner")
   qaMemberOf      RequirementQaMember[]
   tasks           Task[]           @relation("TaskOwner")
+  requirementComments RequirementComment[]
+  requirementDelegations RequirementDelegate[] @relation("RequirementDelegateUser")
+  grantedDelegations     RequirementDelegate[] @relation("RequirementDelegateGrantedBy")
 
   @@index([reportsToId])
   @@map("users")
@@ -96,6 +99,12 @@ model Requirement {
   priority    String   @default("P1")
   startAt     DateTime @map("start_at")
   dueAt       DateTime @map("due_at")
+  devStartAt  DateTime? @map("dev_start_at")
+  devEndAt    DateTime? @map("dev_end_at")
+  qaStartAt   DateTime? @map("qa_start_at")
+  qaEndAt     DateTime? @map("qa_end_at")
+  devHours    Float?    @map("dev_hours")
+  qaHours     Float?    @map("qa_hours")
   estimatedHours Float? @map("estimated_hours")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -105,8 +114,59 @@ model Requirement {
   pmOwner   User                  @relation("RequirementPmOwner", fields: [pmOwnerId], references: [id])
   qaMembers RequirementQaMember[]
   tasks     Task[]
+  comments  RequirementComment[]
+  delegates RequirementDelegate[]
+  outgoingLinks RequirementLink[] @relation("RequirementOutgoingLinks")
+  incomingLinks RequirementLink[] @relation("RequirementIncomingLinks")
 
   @@map("requirements")
+}
+
+model RequirementLink {
+  id                   String   @id @default(uuid())
+  requirementId        String   @map("requirement_id")
+  relatedRequirementId String   @map("related_requirement_id")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  requirement        Requirement @relation("RequirementOutgoingLinks", fields: [requirementId], references: [id], onDelete: Cascade)
+  relatedRequirement Requirement @relation("RequirementIncomingLinks", fields: [relatedRequirementId], references: [id], onDelete: Cascade)
+
+  @@unique([requirementId, relatedRequirementId])
+  @@index([relatedRequirementId])
+  @@map("requirement_links")
+}
+
+// 需求代理：负责人把某个需求上的开发/测试操作委托给同角色的其他成员
+model RequirementDelegate {
+  id            String   @id @default(uuid())
+  requirementId String   @map("requirement_id")
+  userId        String   @map("user_id")
+  scope         String
+  grantedById   String   @map("granted_by_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  user        User        @relation("RequirementDelegateUser", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy   User        @relation("RequirementDelegateGrantedBy", fields: [grantedById], references: [id], onDelete: Cascade)
+
+  @@unique([requirementId, userId, scope])
+  @@index([userId])
+  @@map("requirement_delegates")
+}
+
+model RequirementComment {
+  id            String   @id @default(uuid())
+  requirementId String   @map("requirement_id")
+  authorId      String   @map("author_id")
+  content       String
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  author      User        @relation(fields: [authorId], references: [id])
+
+  @@index([requirementId])
+  @@map("requirement_comments")
 }
 
 model RequirementQaMember {

@@ -198,6 +198,10 @@ code {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .nav-item {
@@ -1431,4 +1435,42 @@ code {
     width: 100%;
     justify-content: flex-end;
   }
+}
+
+/* ---------- 提交合入状态 ---------- */
+.commit-merge-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.commit-merge-tag.stage-qa {
+  background: #eef3ff;
+  color: #1d4ed8;
+}
+
+.commit-merge-tag.stage-uat {
+  background: #f4f0ff;
+  color: #5b46b0;
+}
+
+.commit-merge-tag.stage-release {
+  background: #fff5e6;
+  color: #b45309;
+}
+
+.commit-merge-tag.stage-master {
+  background: #e9f7ee;
+  color: #15803d;
+}
+
+.commit-merge-tag.unmerged {
+  background: #f8fafc;
+  color: #94a3b8;
 }

@@ -175,8 +175,8 @@ onMounted(() => {
         class="filter-date"
         type="daterange"
         value-format="YYYY-MM-DD"
-        start-placeholder="截止开始"
-        end-placeholder="截止结束"
+        start-placeholder="期望开始"
+        end-placeholder="期望结束"
       />
 
       <el-button type="primary" :icon="Search" @click="load">查询</el-button>
@@ -217,7 +217,7 @@ onMounted(() => {
               {{ requirement.statusLabel }}
             </span>
             <span class="muted-text">任务 {{ requirement.taskCount }}</span>
-            <span class="muted-text due">截止 {{ dueText(requirement) }}</span>
+            <span class="muted-text due">期望 {{ dueText(requirement) }}</span>
           </div>
         </article>
       </div>
