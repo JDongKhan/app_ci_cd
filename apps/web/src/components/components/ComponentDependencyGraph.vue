@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { saveComponentGraph } from "@/api/components";
 import { getErrorMessage } from "@/api/http";
@@ -36,8 +36,17 @@ const originalEdgeKeys = ref<Set<string>>(new Set());
 const graphRootId = ref("");
 const graphSaving = ref(false);
 const svgRef = ref<SVGSVGElement | null>(null);
+const graphScrollRef = ref<HTMLDivElement | null>(null);
+const zoom = ref(1);
+const viewportHeight = ref(480);
 const dragNode = ref<{ id: string; dx: number; dy: number } | null>(null);
 const linkDraft = ref<{ source: string; x: number; y: number } | null>(null);
+const panState = ref<{
+  startX: number;
+  startY: number;
+  left: number;
+  top: number;
+} | null>(null);
 
 const paletteVisible = ref(false);
 const draggingPalette = ref(false);
@@ -146,6 +155,7 @@ function applyGraph(data: ComponentGraph) {
   originalEdgeKeys.value = new Set(data.edges.map((edge) => edgeKey(edge)));
   dragNode.value = null;
   linkDraft.value = null;
+  void nextTick(fitGraph);
 }
 
 watch(
@@ -156,7 +166,15 @@ watch(
   { immediate: true }
 );
 
-onBeforeUnmount(clearHideTimer);
+onMounted(() => {
+  void nextTick(updateViewportHeight);
+  window.addEventListener("resize", updateViewportHeight);
+});
+
+onBeforeUnmount(() => {
+  clearHideTimer();
+  window.removeEventListener("resize", updateViewportHeight);
+});
 
 const graphNodeIds = computed(() => new Set(editorNodes.value.map((node) => node.id)));
 
@@ -299,11 +317,51 @@ const draftPath = computed(() => {
   return `M ${x1} ${y1} C ${x1} ${y1 + curve}, ${x2} ${y2 - curve}, ${x2} ${y2}`;
 });
 
+// 画布高度固定为窗口剩余高度，内容超出时在画布内拖动/滚动
+function updateViewportHeight() {
+  const element = graphScrollRef.value;
+  if (!element) return;
+  const top = element.getBoundingClientRect().top;
+  const available = window.innerHeight - top - 28;
+  viewportHeight.value = Math.max(300, Math.min(available, window.innerHeight - 24));
+  void nextTick(fitGraph);
+}
+
+// 默认缩放到完整展示整张图，同时保留手动缩放
+function fitGraph() {
+  const viewport = graphScrollRef.value;
+  if (!viewport) return;
+  const padding = 20;
+  const scaleX = (viewport.clientWidth - padding * 2) / canvas.value.width;
+  const scaleY = (viewport.clientHeight - padding * 2) / canvas.value.height;
+  zoom.value = Math.min(1, Math.max(0.25, Math.min(scaleX, scaleY)));
+}
+
+const ZOOM_PRESETS = [30, 50, 100, 200];
+
+function zoomBy(delta: number) {
+  zoom.value = Math.min(2, Math.max(0.25, Math.round((zoom.value + delta) * 100) / 100));
+}
+
+function setZoom(command: number | string) {
+  if (command === "fit") {
+    fitGraph();
+    return;
+  }
+  const percent = Number(command);
+  if (!Number.isFinite(percent)) return;
+  zoom.value = Math.min(2, Math.max(0.25, percent / 100));
+}
+
 function canvasPoint(event: { clientX: number; clientY: number }) {
   const element = svgRef.value;
   if (!element) return { x: 0, y: 0 };
   const rect = element.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  const ratio = rect.width ? canvas.value.width / rect.width : 1;
+  return {
+    x: (event.clientX - rect.left) * ratio,
+    y: (event.clientY - rect.top) * ratio
+  };
 }
 
 function startNodeDrag(event: PointerEvent, node: EditorNode) {
@@ -324,7 +382,30 @@ function startLink(event: PointerEvent, node: EditorNode) {
   (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
 }
 
+// 拖拽画布空白处平移整张图
+function startPan(event: PointerEvent) {
+  if (event.target !== event.currentTarget) return;
+  const viewport = graphScrollRef.value;
+  if (!viewport) return;
+  panState.value = {
+    startX: event.clientX,
+    startY: event.clientY,
+    left: viewport.scrollLeft,
+    top: viewport.scrollTop
+  };
+  (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+}
+
 function onCanvasMove(event: PointerEvent) {
+  if (panState.value) {
+    const viewport = graphScrollRef.value;
+    if (viewport) {
+      viewport.scrollLeft = panState.value.left - (event.clientX - panState.value.startX);
+      viewport.scrollTop = panState.value.top - (event.clientY - panState.value.startY);
+    }
+    return;
+  }
+
   const point = canvasPoint(event);
   if (dragNode.value) {
     const node = nodeById(dragNode.value.id);
@@ -341,6 +422,10 @@ function onCanvasMove(event: PointerEvent) {
 }
 
 function onCanvasUp(event: PointerEvent) {
+  if (panState.value) {
+    panState.value = null;
+    return;
+  }
   if (linkDraft.value) {
     const point = canvasPoint(event);
     const target = editorNodes.value.find(
@@ -531,12 +616,46 @@ async function saveGraph() {
     </div>
 
     <div class="graph-editor">
-      <div class="graph-scroll" @dragover.prevent @drop.prevent="onGraphDrop">
+      <div
+        ref="graphScrollRef"
+        class="graph-scroll"
+        :style="{ height: viewportHeight + 'px' }"
+        @dragover.prevent
+        @drop.prevent="onGraphDrop"
+      >
+        <div class="zoom-controls">
+          <button type="button" title="缩小" @click="zoomBy(-0.1)">−</button>
+          <el-dropdown trigger="click" @command="setZoom">
+            <button type="button" class="zoom-value">
+              {{ Math.round(zoom * 100) }}%
+              <span class="zoom-caret">▾</span>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item
+                  v-for="preset in ZOOM_PRESETS"
+                  :key="preset"
+                  :command="preset"
+                  :class="{ 'zoom-active': Math.round(zoom * 100) === preset }"
+                >
+                  {{ preset }}%
+                </el-dropdown-item>
+                <el-dropdown-item divided command="fit">适应画布</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <button type="button" title="放大" @click="zoomBy(0.1)">+</button>
+          <button type="button" class="zoom-fit" @click="fitGraph">适应</button>
+        </div>
+
         <svg
           ref="svgRef"
-          :width="canvas.width"
-          :height="canvas.height"
+          :viewBox="'0 0 ' + canvas.width + ' ' + canvas.height"
+          :width="canvas.width * zoom"
+          :height="canvas.height * zoom"
           class="graph-canvas"
+          :class="{ panning: panState }"
+          @pointerdown="startPan"
           @pointermove="onCanvasMove"
           @pointerup="onCanvasUp"
           @pointercancel="onCanvasUp"
@@ -748,7 +867,7 @@ async function saveGraph() {
 
 .graph-scroll {
   position: relative;
-  min-height: 420px;
+  min-height: 300px;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -757,6 +876,70 @@ async function saveGraph() {
 
 .graph-canvas {
   display: block;
+  cursor: grab;
+}
+
+.graph-canvas.panning {
+  cursor: grabbing;
+}
+
+.zoom-controls {
+  position: sticky;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 10px 0 -38px 10px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: var(--shadow);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.zoom-controls button {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.zoom-controls button:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.zoom-controls .zoom-fit {
+  font-size: 11.5px;
+}
+
+.zoom-controls .zoom-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 48px;
+  justify-content: center;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.zoom-caret {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.zoom-controls :deep(.zoom-active) {
+  color: #1d4ed8;
+  font-weight: 600;
 }
 
 .canvas-hint {
