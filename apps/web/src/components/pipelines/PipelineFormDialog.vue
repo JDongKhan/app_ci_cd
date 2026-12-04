@@ -240,17 +240,18 @@ async function submit() {
           <small v-if="row.app">{{ row.app.code }}</small>
         </div>
 
-        <el-autocomplete
-          v-model="branchDrafts[row.appId]"
-          class="draft-branch"
-          style="width: 20%; flex: 0 0 20%"
-          placeholder="Feature 分支（选填，留空使用默认分支）"
-          :debounce="200"
-          :trigger-on-focus="true"
-          :fetch-suggestions="
-            (query, callback) => suggestBranches(row.appId, query, callback)
-          "
-        />
+        <div class="draft-branch-field">
+          <el-autocomplete
+            v-model="branchDrafts[row.appId]"
+            class="draft-branch-input"
+            placeholder="Feature 分支（选填）"
+            :debounce="200"
+            :trigger-on-focus="true"
+            :fetch-suggestions="
+              (query, callback) => suggestBranches(row.appId, query, callback)
+            "
+          />
+        </div>
 
         <el-button
           class="draft-remove"
@@ -327,16 +328,21 @@ async function submit() {
   white-space: nowrap;
 }
 
-.draft-branch {
+/* 分支框占整行 35%，并与删除按钮整体靠右 */
+.draft-branch-field {
+  display: flex;
+  flex: 0 0 35%;
+  width: 35%;
+  margin-left: auto;
   min-width: 0;
 }
 
-.draft-row :deep(.draft-branch .el-input) {
+.draft-branch-field :deep(.el-autocomplete) {
   width: 100%;
 }
 
 .draft-remove {
-  margin-left: auto;
+  margin-left: 0;
 }
 
 .empty-hint {
