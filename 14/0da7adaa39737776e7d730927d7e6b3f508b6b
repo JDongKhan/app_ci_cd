@@ -1,0 +1,16 @@
+apps/web/src/components/pipelines/PipelineFormDialog.vue
+  h_7886559d21515a 4,28-29,32-41,48-51,54-55,58-59,69,73,79,81-82,102-105,107-110,118-131,141-147,166,168-169,174,179,184,189,195,199,211,215-235,237-240,243-267,281-284,288-289,294-297,303,305,307-308,313-334,338-350
+apps/web/src/views/ArtifactsView.vue
+  h_7886559d21515a 182-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "140da7adaa39737776e7d730927d7e6b3f508b6b",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
