@@ -108,7 +108,8 @@ const visibleTasks = computed(() => {
 });
 
 function progressPercent(task: TaskSummary): number {
-  return Math.min(100, Math.max(0, Math.round(((task.progress ?? 0) / 4) * 100)));
+  // 后端已按「已完成合并阶段 / 4」换算成 0~100
+  return Math.min(100, Math.max(0, Math.round(task.progress ?? 0)));
 }
 
 

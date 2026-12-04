@@ -66,7 +66,8 @@ const grouped = computed(() =>
 );
 
 function filledStages(task: TaskSummary): number {
-  return Math.min(4, Math.max(0, Math.round(task.progress ?? 0)));
+  // progress 是 0~100，换算成 0~4 个合并阶段
+  return Math.min(4, Math.max(0, Math.round((task.progress ?? 0) / 25)));
 }
 
 function openTask(task: TaskSummary) {

@@ -66,7 +66,6 @@ const GRAPH_NODE_HEIGHT = 64;
 const GRAPH_COL_GAP = 40;
 const GRAPH_ROW_GAP = 88;
 const GRAPH_PADDING = 28;
-const GRAPH_SIDE_MARGIN = 90;
 
 type GraphLayoutNode = ComponentGraphNode & { x: number; y: number };
 type GraphLayoutEdge = ComponentGraphEdge & { d: string };
@@ -130,13 +129,13 @@ const graphLayout = computed<{
     GRAPH_NODE_WIDTH
   );
 
-  const width = GRAPH_PADDING * 2 + maxLayerWidth + GRAPH_SIDE_MARGIN * 2;
+  const width = GRAPH_PADDING * 2 + maxLayerWidth;
   const height =
     GRAPH_PADDING * 2 +
     layerCount * GRAPH_NODE_HEIGHT +
     Math.max(layerCount - 1, 0) * GRAPH_ROW_GAP;
 
-  const contentLeft = GRAPH_PADDING + GRAPH_SIDE_MARGIN;
+  const contentLeft = GRAPH_PADDING;
   const positions = new Map<string, { x: number; y: number }>();
   for (const depth of depths) {
     const list = layers.get(depth)!;
@@ -154,40 +153,24 @@ const graphLayout = computed<{
     .filter((node) => positions.has(node.id))
     .map((node) => ({ ...node, ...positions.get(node.id)! }));
 
-  // 跨层边走右侧通道，避免从中间层节点中间穿过
-  const rightLane = width - GRAPH_PADDING - GRAPH_SIDE_MARGIN / 2;
-
+  // 只绘制相邻层级之间的依赖，跨层级关系不画线
   const edges: GraphLayoutEdge[] = graph.value.edges
-    .filter((edge) => positions.has(edge.source) && positions.has(edge.target))
-    .map((edge, index) => {
+    .filter((edge) => {
+      if (!positions.has(edge.source) || !positions.has(edge.target)) {
+        return false;
+      }
+      const sourceLayer = layerOf.get(edge.source) ?? 0;
+      const targetLayer = layerOf.get(edge.target) ?? 0;
+      return targetLayer - sourceLayer === 1;
+    })
+    .map((edge) => {
       const source = positions.get(edge.source)!;
       const target = positions.get(edge.target)!;
       const x1 = source.x + GRAPH_NODE_WIDTH / 2;
       const y1 = source.y + GRAPH_NODE_HEIGHT;
       const x2 = target.x + GRAPH_NODE_WIDTH / 2;
       const y2 = target.y;
-      const span =
-        (layerOf.get(edge.target) ?? 0) - (layerOf.get(edge.source) ?? 0);
       const curve = Math.max(32, (y2 - y1) / 2);
-
-      if (span > 1) {
-        // 跨层边沿右侧通道垂直绕行，再从目标上方进入，避免斜穿中间层节点
-        const lane = rightLane - (index % 4) * 14;
-        const exitY = y1 + 10 + (index % 3) * 6;
-        const entryY = y2 - 20 - (index % 3) * 6;
-
-        return {
-          ...edge,
-          d: [
-            `M ${x1} ${y1}`,
-            `L ${x1} ${exitY}`,
-            `L ${lane} ${exitY}`,
-            `L ${lane} ${entryY}`,
-            `L ${x2} ${entryY}`,
-            `L ${x2} ${y2}`
-          ].join(" ")
-        };
-      }
 
       return {
         ...edge,
@@ -550,10 +533,10 @@ onMounted(loadApps);
                     class="graph-node"
                     :class="node.isComponent ? 'component' : 'root'"
                   />
-                  <text x="14" y="26" class="graph-node-name">{{ node.name }}</text>
-                  <text x="14" y="46" class="graph-node-code">{{ node.code }}</text>
+                  <text x="20" y="26" class="graph-node-name">{{ node.name }}</text>
+                  <text x="20" y="46" class="graph-node-code">{{ node.code }}</text>
                   <text
-                    :x="GRAPH_NODE_WIDTH - 12"
+                    :x="GRAPH_NODE_WIDTH - 20"
                     y="26"
                     text-anchor="end"
                     class="graph-node-type"
@@ -695,6 +678,7 @@ Content-Type: application/json
 
 .graph-card {
   min-height: 220px;
+  padding: 18px 20px;
 }
 
 .graph-legend {
@@ -736,6 +720,7 @@ Content-Type: application/json
 
 .graph-canvas {
   display: block;
+  margin: 0 auto;
 }
 
 .graph-edge {
