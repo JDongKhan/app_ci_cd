@@ -3,9 +3,12 @@ import { computed, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { Delete } from "@element-plus/icons-vue";
 import { listAppBranches, listApps } from "@/api/apps";
+import { listComponentApps } from "@/api/components";
 import { createPipeline } from "@/api/pipelines";
 import { getErrorMessage } from "@/api/http";
-import type { AppRecord, TaskDetail } from "@/types";
+import type { AppRecord, ComponentAppOption, TaskDetail } from "@/types";
+
+type AppOption = AppRecord | ComponentAppOption;
 
 const props = defineProps<{
   modelValue: boolean;
@@ -24,7 +27,7 @@ const visible = computed({
 
 const loading = ref(false);
 const submitting = ref(false);
-const apps = ref<AppRecord[]>([]);
+const apps = ref<AppOption[]>([]);
 const selectedAppIds = ref<string[]>([]);
 const branchDrafts = reactive<Record<string, string>>({});
 const branchCache = reactive<Record<string, string[]>>({});
@@ -45,10 +48,16 @@ function defaultBranch(task: TaskDetail | null | undefined): string {
   return `feature/task-${shortId}`;
 }
 
-function optionLabel(app: AppRecord): string {
+function optionLabel(app: {
+  name: string;
+  code: string;
+  platform: string;
+  isComponent: boolean;
+  artifactType?: string;
+}): string {
   return app.isComponent
     ? `${app.name} · ${app.code} · ${app.platform.toUpperCase()} · 组件`
-    : `${app.name} · ${app.code} · ${app.platform.toUpperCase()} · ${app.artifactType}`;
+    : `${app.name} · ${app.code} · ${app.platform.toUpperCase()} · ${app.artifactType ?? ""}`;
 }
 
 function effectiveBranch(appId: string): string {
@@ -96,7 +105,15 @@ async function suggestBranches(
 async function load() {
   loading.value = true;
   try {
-    apps.value = await listApps();
+    // 流水没有应用上下文：应用取宿主应用，组件取全部公共组件 + 各应用私有组件
+    const [appList, componentList] = await Promise.all([
+      listApps(),
+      listComponentApps()
+    ]);
+    apps.value = [
+      ...appList.filter((app) => !app.isComponent),
+      ...componentList
+    ];
     clearBranchCache();
 
     for (const key of Object.keys(branchDrafts)) {

@@ -7,6 +7,7 @@ import {
   addAppComponentWithDependencies,
   fetchComponentGraph,
   listAppComponents,
+  listComponentApps,
   removeAppComponent,
   updateComponentDependencies
 } from "@/api/components";
@@ -16,6 +17,7 @@ import ComponentDependencyGraph from "@/components/components/ComponentDependenc
 import type {
   AppComponentRecord,
   AppRecord,
+  ComponentAppOption,
   ComponentGraph
 } from "@/types";
 
@@ -53,7 +55,8 @@ const dependencyEditOptions = computed(() => {
 
 // 顶部只选择应用，组件仅作为应用下的依赖项展示
 const hostApps = computed(() => apps.value.filter((app) => !app.isComponent));
-const componentApps = computed(() => apps.value.filter((app) => app.isComponent));
+// 可选组件按当前应用动态查询：该应用的私有组件 + 公共组件
+const componentApps = ref<ComponentAppOption[]>([]);
 const selectedApp = computed(
   () => hostApps.value.find((app) => app.id === selectedAppId.value) ?? null
 );
@@ -143,6 +146,15 @@ async function loadApps() {
     }
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载应用列表失败"));
+  }
+}
+
+async function loadComponentOptions() {
+  try {
+    componentApps.value = await listComponentApps(selectedAppId.value || undefined);
+  } catch (error) {
+    componentApps.value = [];
+    ElMessage.error(getErrorMessage(error, "加载组件列表失败"));
   }
 }
 
@@ -334,6 +346,7 @@ async function remove(row: AppComponentRecord) {
 
 watch(selectedAppId, () => {
   void loadComponents();
+  void loadComponentOptions();
   if (activeTab.value === "graph") {
     void loadGraph();
   }

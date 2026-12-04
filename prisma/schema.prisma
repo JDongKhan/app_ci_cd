@@ -60,10 +60,15 @@ model App {
   isComponent     Boolean  @default(false) @map("is_component")
   branchesJson    String   @map("branches_json")
   machine         String   @default("builder-01")
+  parentAppId     String?  @map("parent_app_id")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
+  parentApp App?  @relation("AppChildren", fields: [parentAppId], references: [id], onDelete: SetNull)
+  children  App[] @relation("AppChildren")
+
   @@unique([name, platform])
+  @@index([parentAppId])
   @@map("apps")
 
   pipelines       Pipeline[]

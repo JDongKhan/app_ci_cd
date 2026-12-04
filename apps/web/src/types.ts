@@ -94,6 +94,8 @@ export interface AppRecord {
   isComponent: boolean;
   branches: AppBranches;
   machine: string;
+  parentAppId: string | null;
+  componentCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -111,6 +113,17 @@ export interface AppPayload {
   isComponent?: boolean;
   branches?: Partial<AppBranches>;
   machine?: string;
+  parentAppId?: string | null;
+}
+
+export interface ComponentAppOption {
+  id: string;
+  name: string;
+  code: string;
+  repo: string;
+  platform: AppPlatform;
+  isComponent: boolean;
+  parentAppId: string | null;
 }
 
 export interface AppComponentRecord {

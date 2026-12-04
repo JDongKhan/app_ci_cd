@@ -19,6 +19,7 @@ type AppRecord = {
   isComponent: boolean;
   branchesJson: string;
   machine: string;
+  parentAppId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -48,9 +49,13 @@ export class AppsService {
   }
 
   async page(page: number, pageSize: number) {
+    // 应用列表展示宿主应用与公共组件（无父应用）；应用下的私有组件在应用详情里管理
+    const where = { OR: [{ isComponent: false }, { parentAppId: null }] };
     const [total, apps] = await this.prisma.$transaction([
-      this.prisma.app.count(),
+      this.prisma.app.count({ where }),
       this.prisma.app.findMany({
+        where,
+        include: { _count: { select: { children: true } } },
         orderBy: [{ platform: "asc" }, { createdAt: "asc" }],
         skip: (page - 1) * pageSize,
         take: pageSize
@@ -58,11 +63,24 @@ export class AppsService {
     ]);
 
     return {
-      items: apps.map((app) => this.sanitize(app)),
+      items: apps.map((app) => this.sanitize(app, app._count.children)),
       total,
       page,
       pageSize
     };
+  }
+
+  async children(id: string) {
+    const app = await this.prisma.app.findUnique({ where: { id } });
+    if (!app) {
+      throw new NotFoundException("应用不存在");
+    }
+
+    const rows = await this.prisma.app.findMany({
+      where: { parentAppId: id },
+      orderBy: { createdAt: "asc" }
+    });
+    return rows.map((row) => this.sanitize(row));
   }
 
   async listBranches(id: string): Promise<string[]> {
@@ -75,10 +93,32 @@ export class AppsService {
   }
 
   async create(dto: CreateAppDto) {
-    try {
-      const app = await this.prisma.app.create({
-        data: this.buildData(dto)
+    const parentAppId = dto.parentAppId?.trim() || null;
+    let parent: { id: string; isComponent: boolean } | null = null;
+
+    if (parentAppId) {
+      parent = await this.prisma.app.findUnique({
+        where: { id: parentAppId },
+        select: { id: true, isComponent: true }
       });
+      if (!parent) {
+        throw new BadRequestException("父应用不存在");
+      }
+      if (parent.isComponent) {
+        throw new BadRequestException("只有应用可以添加组件");
+      }
+    }
+
+    try {
+      // 挂载关系只由 parentAppId 表示，组件是否加入应用依赖由组件管理里显式维护
+      const app = await this.prisma.app.create({
+        data: {
+          ...this.buildData(dto),
+          isComponent: parentAppId ? true : Boolean(dto.isComponent),
+          parentAppId
+        }
+      });
+
       return this.sanitize(app);
     } catch (error) {
       this.handleUniqueError(error);
@@ -90,6 +130,15 @@ export class AppsService {
     const exists = await this.prisma.app.findUnique({ where: { id } });
     if (!exists) {
       throw new NotFoundException("应用不存在");
+    }
+
+    if (dto.isComponent && !exists.isComponent) {
+      const childCount = await this.prisma.app.count({
+        where: { parentAppId: id }
+      });
+      if (childCount > 0) {
+        throw new BadRequestException("该应用下还有组件，不能改为组件类型");
+      }
     }
 
     try {
@@ -117,8 +166,19 @@ export class AppsService {
       throw new BadRequestException("该应用下还有 CI 流水，请先删除相关流水");
     }
 
+    const childCount = await this.prisma.app.count({
+      where: { parentAppId: id }
+    });
+    if (childCount > 0) {
+      throw new BadRequestException("该应用下还有组件，请先删除子组件");
+    }
+
+    // 子组件被父应用挂载属于正常关系，只拦截被其他应用额外依赖的情况
     const usedBy = await this.prisma.appComponent.count({
-      where: { componentAppId: id }
+      where: {
+        componentAppId: id,
+        ...(app.parentAppId ? { NOT: { appId: app.parentAppId } } : {})
+      }
     });
     if (usedBy > 0) {
       throw new BadRequestException(
@@ -172,7 +232,7 @@ export class AppsService {
     }
   }
 
-  private sanitize(app: AppRecord) {
+  private sanitize(app: AppRecord, componentCount?: number) {
     return {
       id: app.id,
       name: app.name,
@@ -187,6 +247,8 @@ export class AppsService {
       isComponent: app.isComponent,
       branches: this.parseBranches(app.branchesJson),
       machine: app.machine,
+      parentAppId: app.parentAppId ?? null,
+      componentCount: componentCount ?? 0,
       createdAt: app.createdAt,
       updatedAt: app.updatedAt
     };

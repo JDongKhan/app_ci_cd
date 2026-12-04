@@ -32,6 +32,37 @@ export class ComponentsService {
     private readonly gitService: GitService
   ) {}
 
+  // 查询可选组件：传 appId 时返回该应用的私有组件 + 公共组件；不传时返回全部组件
+  async componentApps(appId?: string) {
+    if (appId) {
+      const app = await this.prisma.app.findUnique({
+        where: { id: appId },
+        select: { id: true }
+      });
+      if (!app) {
+        throw new NotFoundException("应用不存在");
+      }
+    }
+
+    const rows = await this.prisma.app.findMany({
+      where: {
+        isComponent: true,
+        ...(appId ? { OR: [{ parentAppId: null }, { parentAppId: appId }] } : {})
+      },
+      orderBy: [{ platform: "asc" }, { createdAt: "asc" }]
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      code: row.code,
+      repo: row.repo,
+      platform: row.platform,
+      isComponent: row.isComponent,
+      parentAppId: row.parentAppId
+    }));
+  }
+
   // 组件列表展示应用依赖图中的全部组件（直接 + 间接），并标注来源
   async list(appId: string, directOnly = false) {
     const app = await this.prisma.app.findUnique({ where: { id: appId } });

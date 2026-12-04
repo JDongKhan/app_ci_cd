@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { Plus, Refresh } from "@element-plus/icons-vue";
-import { createApp, deleteApp, listAppsPage, updateApp } from "@/api/apps";
+import {
+  createApp,
+  deleteApp,
+  listAppChildren,
+  listAppsPage,
+  updateApp
+} from "@/api/apps";
 import { getErrorMessage } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
 import type {
@@ -47,9 +53,16 @@ const total = ref(0);
 
 const dialogVisible = ref(false);
 const dialogMode = ref<"create" | "edit">("create");
+const dialogComponent = ref(false);
+const dialogParentId = ref<string | null>(null);
 const editingId = ref("");
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
+
+const detailVisible = ref(false);
+const detailApp = ref<AppRecord | null>(null);
+const childApps = ref<AppRecord[]>([]);
+const childLoading = ref(false);
 
 const form = reactive({
   name: "",
@@ -64,6 +77,22 @@ const form = reactive({
   isComponent: false,
   machine: "builder-01",
   branches: { ...DEFAULT_BRANCHES } as AppBranches
+});
+
+const dialogTitle = computed(() => {
+  if (dialogMode.value === "create") {
+    return dialogComponent.value ? "添加组件" : "新建应用";
+  }
+  return form.isComponent ? "编辑组件" : "编辑应用";
+});
+
+const dialogParentName = computed(() => {
+  if (!dialogParentId.value) return "";
+  return (
+    detailApp.value?.id === dialogParentId.value
+      ? detailApp.value.name
+      : apps.value.find((app) => app.id === dialogParentId.value)?.name
+  ) ?? "";
 });
 
 const rules: FormRules = {
@@ -108,9 +137,7 @@ function onSizeChange(size: number) {
   load();
 }
 
-function openCreate() {
-  dialogMode.value = "create";
-  editingId.value = "";
+function resetForm() {
   form.name = "";
   form.platform = "android";
   form.code = "";
@@ -123,6 +150,25 @@ function openCreate() {
   form.isComponent = false;
   form.machine = "builder-01";
   form.branches = { ...DEFAULT_BRANCHES };
+}
+
+function openCreate() {
+  dialogMode.value = "create";
+  editingId.value = "";
+  dialogComponent.value = false;
+  dialogParentId.value = null;
+  resetForm();
+  dialogVisible.value = true;
+  formRef.value?.clearValidate();
+}
+
+function openAddComponent(parent: AppRecord) {
+  dialogMode.value = "create";
+  editingId.value = "";
+  dialogComponent.value = true;
+  dialogParentId.value = parent.id;
+  resetForm();
+  form.isComponent = true;
   dialogVisible.value = true;
   formRef.value?.clearValidate();
 }
@@ -130,6 +176,8 @@ function openCreate() {
 function openEdit(app: AppRecord) {
   dialogMode.value = "edit";
   editingId.value = app.id;
+  dialogComponent.value = app.isComponent;
+  dialogParentId.value = app.parentAppId;
   form.name = app.name;
   form.platform = app.platform;
   form.code = app.code;
@@ -164,21 +212,27 @@ async function submit() {
     channels: form.channels.trim() || null,
     isComponent: form.isComponent,
     branches: { ...form.branches },
-    machine: form.machine.trim() || "builder-01"
+    machine: form.machine.trim() || "builder-01",
+    parentAppId: dialogParentId.value
   };
 
   submitting.value = true;
   try {
     if (dialogMode.value === "create") {
       await createApp(payload);
-      ElMessage.success("应用已创建");
-      page.value = 1;
+      ElMessage.success(dialogComponent.value ? "组件已添加" : "应用已创建");
+      if (!dialogComponent.value) {
+        page.value = 1;
+      }
     } else {
       await updateApp(editingId.value, payload);
-      ElMessage.success("应用配置已更新");
+      ElMessage.success("配置已更新");
     }
     dialogVisible.value = false;
     await load();
+    if (detailApp.value) {
+      await loadChildren(detailApp.value.id);
+    }
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "保存应用配置失败"));
   } finally {
@@ -208,6 +262,53 @@ async function removeApp(app: AppRecord) {
     await load();
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "删除应用失败"));
+  }
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("zh-CN");
+}
+
+async function loadChildren(appId: string) {
+  childLoading.value = true;
+  try {
+    childApps.value = await listAppChildren(appId);
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "加载组件列表失败"));
+  } finally {
+    childLoading.value = false;
+  }
+}
+
+async function openDetail(app: AppRecord) {
+  detailApp.value = app;
+  childApps.value = [];
+  detailVisible.value = true;
+  await loadChildren(app.id);
+}
+
+async function removeChild(child: AppRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `确认从「${detailApp.value?.name ?? "应用"}」下删除组件「${child.name}」？`,
+      "删除组件",
+      { type: "warning", confirmButtonText: "删除", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+
+  try {
+    await deleteApp(child.id);
+    ElMessage.success("组件已删除");
+    if (detailApp.value) {
+      await loadChildren(detailApp.value.id);
+    }
+    await load();
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "删除组件失败"));
   }
 }
 </script>
@@ -265,6 +366,12 @@ async function removeApp(app: AppRecord) {
           </template>
         </el-table-column>
 
+        <el-table-column label="组件数" width="80" align="center">
+          <template #default="{ row }">
+            <span class="component-count">{{ row.componentCount ?? 0 }}</span>
+          </template>
+        </el-table-column>
+
         <el-table-column label="仓库" min-width="240" show-overflow-tooltip>
           <template #default="{ row }">
             <div class="app-repo">{{ row.repo }}</div>
@@ -278,13 +385,28 @@ async function removeApp(app: AppRecord) {
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="130" align="right" fixed="right">
+        <el-table-column label="操作" width="238" align="right" fixed="right">
           <template #default="{ row }">
+            <el-button
+              v-if="!row.isComponent"
+              link
+              type="primary"
+              @click="openDetail(row)"
+            >
+              详情
+            </el-button>
             <template v-if="auth.hasPermission('app_edit')">
+              <el-button
+                v-if="!row.isComponent"
+                link
+                type="primary"
+                @click="openAddComponent(row)"
+              >
+                添加组件
+              </el-button>
               <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
               <el-button link type="danger" @click="removeApp(row)">删除</el-button>
             </template>
-            <span v-else class="readonly-hint">只读</span>
           </template>
         </el-table-column>
       </el-table>
@@ -319,22 +441,16 @@ async function removeApp(app: AppRecord) {
 
     <el-dialog
       v-model="dialogVisible"
-      :title="dialogMode === 'create' ? '新建应用' : '编辑应用配置'"
+      :title="dialogTitle"
       width="720px"
       destroy-on-close
     >
+      <p v-if="dialogParentName" class="dialog-hint">
+        组件将挂载到应用「{{ dialogParentName }}」下，并自动建立依赖关系。
+      </p>
       <p class="dialog-hint">应用只描述仓库、构建脚本与产物，被流水引用；构建脚本等同执行任意命令，请谨慎修改。</p>
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <div class="form-grid">
-          <el-form-item class="full-span">
-            <el-checkbox v-model="form.isComponent">
-              组件（module）
-            </el-checkbox>
-            <span class="field-hint component-hint">
-              勾选后该应用只作为依赖，不产出安装包；产物类型、产物扫描目录、渠道将隐藏。
-            </span>
-          </el-form-item>
-
           <el-form-item label="应用名称" prop="name">
             <el-input v-model="form.name" placeholder="例如 出行 App" />
           </el-form-item>
@@ -423,8 +539,98 @@ async function removeApp(app: AppRecord) {
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="submit">
-          {{ dialogMode === "create" ? "创建应用" : "保存配置" }}
+          {{
+            dialogMode === "create"
+              ? dialogComponent
+                ? "添加组件"
+                : "创建应用"
+              : "保存配置"
+          }}
         </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="detailVisible"
+      :title="`应用详情${detailApp ? ` · ${detailApp.name}` : ''}`"
+      width="820px"
+      destroy-on-close
+    >
+      <div v-if="detailApp" class="detail-head">
+        <div class="detail-title">
+          <b class="app-name">{{ detailApp.name }}</b>
+          <span class="app-code">{{ detailApp.code }}</span>
+        </div>
+        <div class="detail-meta">
+          <span class="platform-pill" :class="`platform-${detailApp.platform}`">
+            {{ platformLabel(detailApp.platform) }}
+          </span>
+          <span class="app-repo">{{ detailApp.repo }}</span>
+          <span class="muted-text">默认分支 {{ detailApp.defaultBranch }}</span>
+        </div>
+      </div>
+
+      <div class="detail-section-head">
+        <span class="detail-section-title">子组件（{{ childApps.length }}）</span>
+        <el-button
+          v-if="auth.hasPermission('app_edit') && detailApp"
+          size="small"
+          type="primary"
+          :icon="Plus"
+          @click="openAddComponent(detailApp)"
+        >
+          添加组件
+        </el-button>
+      </div>
+
+      <el-table
+        v-if="childApps.length"
+        v-loading="childLoading"
+        :data="childApps"
+        class="child-table"
+        size="small"
+      >
+        <el-table-column label="组件" min-width="180">
+          <template #default="{ row }">
+            <div class="app-cell">
+              <b class="app-name">{{ row.name }}</b>
+              <span class="app-code">{{ row.code }}</span>
+            </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="平台" width="90">
+          <template #default="{ row }">
+            <span class="platform-pill" :class="`platform-${row.platform}`">
+              {{ platformLabel(row.platform) }}
+            </span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="仓库" min-width="220" show-overflow-tooltip>
+          <template #default="{ row }">
+            <div class="app-repo">{{ row.repo }}</div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="创建时间" width="120">
+          <template #default="{ row }">{{ formatDate(row.createdAt) }}</template>
+        </el-table-column>
+
+        <el-table-column label="操作" width="130" align="right">
+          <template #default="{ row }">
+            <template v-if="auth.hasPermission('app_edit')">
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="removeChild(row)">删除</el-button>
+            </template>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div v-else v-loading="childLoading" class="child-empty">该应用下还没有组件</div>
+
+      <template #footer>
+        <el-button @click="detailVisible = false">关闭</el-button>
       </template>
     </el-dialog>
   </div>
@@ -552,6 +758,61 @@ async function removeApp(app: AppRecord) {
 .readonly-hint {
   color: var(--muted);
   font-size: 11px;
+}
+
+.component-count {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.detail-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.detail-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 0 10px;
+}
+
+.detail-section-title {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.child-table {
+  width: 100%;
+  font-size: 12px;
+}
+
+.child-empty {
+  padding: 32px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
 }
 
 .empty-card {

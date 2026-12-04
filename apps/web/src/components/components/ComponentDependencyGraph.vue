@@ -4,7 +4,7 @@ import { ElMessage } from "element-plus";
 import { saveComponentGraph } from "@/api/components";
 import { getErrorMessage } from "@/api/http";
 import type {
-  AppRecord,
+  ComponentAppOption,
   ComponentGraph,
   ComponentGraphEdge,
   ComponentGraphNode
@@ -12,7 +12,7 @@ import type {
 
 const props = defineProps<{
   graph: ComponentGraph;
-  components: AppRecord[];
+  components: ComponentAppOption[];
   appId: string;
   canEdit: boolean;
 }>();
@@ -173,6 +173,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearHideTimer();
+  stopPaletteDrag();
   window.removeEventListener("resize", updateViewportHeight);
 });
 
@@ -498,34 +499,13 @@ function removeNode(node: EditorNode) {
   );
 }
 
-function onPaletteDragStart(event: DragEvent, app: AppRecord) {
-  draggingPalette.value = true;
-  event.dataTransfer?.setData("text/plain", app.id);
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = "copy";
-  }
-}
-
-function onPaletteDragEnd() {
-  draggingPalette.value = false;
-  scheduleHidePalette();
-}
-
-function onGraphDrop(event: DragEvent) {
-  event.preventDefault();
+function addComponentNode(app: ComponentAppOption, point: { x: number; y: number }) {
   if (!props.canEdit) return;
-
-  const id = event.dataTransfer?.getData("text/plain");
-  draggingPalette.value = false;
-  if (!id) return;
-  if (graphNodeIds.value.has(id)) {
+  if (graphNodeIds.value.has(app.id)) {
     ElMessage.warning("该组件已在图中");
     return;
   }
-  const app = props.components.find((item) => item.id === id);
-  if (!app) return;
 
-  const point = canvasPoint(event);
   editorNodes.value.push({
     id: app.id,
     name: app.name,
@@ -538,6 +518,80 @@ function onGraphDrop(event: DragEvent) {
     x: Math.max(0, point.x - GRAPH_NODE_WIDTH / 2),
     y: Math.max(0, point.y - GRAPH_NODE_HEIGHT / 2)
   });
+}
+
+const paletteDrag = ref<{
+  app: ComponentAppOption;
+  x: number;
+  y: number;
+  startX: number;
+  startY: number;
+  overCanvas: boolean;
+} | null>(null);
+
+function isOverCanvas(event: { clientX: number; clientY: number }): boolean {
+  const rect = graphScrollRef.value?.getBoundingClientRect();
+  if (!rect) return false;
+  return (
+    event.clientX >= rect.left &&
+    event.clientX <= rect.right &&
+    event.clientY >= rect.top &&
+    event.clientY <= rect.bottom
+  );
+}
+
+function onPalettePointerDown(event: PointerEvent, app: ComponentAppOption) {
+  if (!props.canEdit || event.button !== 0) return;
+  event.preventDefault();
+  clearHideTimer();
+  draggingPalette.value = true;
+  paletteDrag.value = {
+    app,
+    x: event.clientX,
+    y: event.clientY,
+    startX: event.clientX,
+    startY: event.clientY,
+    overCanvas: false
+  };
+  window.addEventListener("pointermove", onPalettePointerMove);
+  window.addEventListener("pointerup", onPalettePointerUp);
+  window.addEventListener("pointercancel", onPalettePointerCancel);
+}
+
+function onPalettePointerMove(event: PointerEvent) {
+  if (!paletteDrag.value) return;
+  paletteDrag.value = {
+    ...paletteDrag.value,
+    x: event.clientX,
+    y: event.clientY,
+    overCanvas: isOverCanvas(event)
+  };
+}
+
+function stopPaletteDrag() {
+  window.removeEventListener("pointermove", onPalettePointerMove);
+  window.removeEventListener("pointerup", onPalettePointerUp);
+  window.removeEventListener("pointercancel", onPalettePointerCancel);
+  paletteDrag.value = null;
+  draggingPalette.value = false;
+}
+
+function onPalettePointerUp(event: PointerEvent) {
+  const drag = paletteDrag.value;
+  const moved =
+    drag !== null &&
+    Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4;
+  const onPalette = (event.target as Element | null)?.closest?.(".graph-palette");
+  const droppedOnCanvas = moved && !onPalette && isOverCanvas(event);
+  stopPaletteDrag();
+  if (drag && droppedOnCanvas) {
+    addComponentNode(drag.app, canvasPoint(event));
+  }
+  scheduleHidePalette();
+}
+
+function onPalettePointerCancel() {
+  stopPaletteDrag();
   scheduleHidePalette();
 }
 
@@ -620,8 +674,6 @@ async function saveGraph() {
         ref="graphScrollRef"
         class="graph-scroll"
         :style="{ height: viewportHeight + 'px' }"
-        @dragover.prevent
-        @drop.prevent="onGraphDrop"
       >
         <div class="zoom-controls">
           <button type="button" title="缩小" @click="zoomBy(-0.1)">−</button>
@@ -789,9 +841,8 @@ async function saveGraph() {
               v-for="app in availableComponents"
               :key="app.id"
               class="palette-item"
-              draggable="true"
-              @dragstart="onPaletteDragStart($event, app)"
-              @dragend="onPaletteDragEnd"
+              :class="{ 'palette-item-active': paletteDrag?.app.id === app.id }"
+              @pointerdown="onPalettePointerDown($event, app)"
             >
               <b>{{ app.name }}</b>
               <span>{{ app.code }}</span>
@@ -802,6 +853,19 @@ async function saveGraph() {
           </div>
         </aside>
       </transition>
+
+      <Teleport to="body">
+        <div
+          v-if="paletteDrag"
+          class="palette-drag-preview"
+          :class="{ 'over-canvas': paletteDrag.overCanvas }"
+          :style="{ left: paletteDrag.x + 'px', top: paletteDrag.y + 'px' }"
+        >
+          <b>{{ paletteDrag.app.name }}</b>
+          <span>{{ paletteDrag.app.code }}</span>
+          <i>组件</i>
+        </div>
+      </Teleport>
     </div>
   </div>
 </template>
@@ -1183,6 +1247,8 @@ async function saveGraph() {
   border-radius: 8px;
   background: #ffffff;
   cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
 
 .palette-item:hover {
@@ -1191,6 +1257,65 @@ async function saveGraph() {
 
 .palette-item:active {
   cursor: grabbing;
+}
+
+.palette-item-active {
+  border-color: #bfd3fb;
+  background: #eff6ff;
+}
+
+.palette-drag-preview {
+  position: fixed;
+  z-index: 3000;
+  box-sizing: border-box;
+  width: 200px;
+  height: 64px;
+  padding: 13px 20px 0;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  background: #f0fdf4;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  opacity: 0.9;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.palette-drag-preview.over-canvas {
+  border-color: #86efac;
+  box-shadow: 0 14px 30px rgba(22, 163, 74, 0.24);
+  opacity: 1;
+}
+
+.palette-drag-preview b {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-drag-preview span {
+  display: block;
+  overflow: hidden;
+  margin-top: 4px;
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-drag-preview i {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+  color: var(--muted);
+  font-size: 10px;
+  font-style: normal;
 }
 
 .palette-item b {

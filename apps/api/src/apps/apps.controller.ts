@@ -35,6 +35,12 @@ export class AppsController {
     return this.appsService.page(Math.max(Number(page) || 1, 1), size);
   }
 
+  @Get(":id/children")
+  @UseGuards(JwtAuthGuard)
+  children(@Param("id") id: string) {
+    return this.appsService.children(id);
+  }
+
   @Get(":id/branches")
   @UseGuards(JwtAuthGuard)
   branches(@Param("id") id: string) {

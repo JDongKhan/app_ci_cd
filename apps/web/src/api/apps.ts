@@ -16,6 +16,11 @@ export async function listAppsPage(
   return data;
 }
 
+export async function listAppChildren(appId: string): Promise<AppRecord[]> {
+  const { data } = await http.get<AppRecord[]>(`/apps/${appId}/children`);
+  return data;
+}
+
 export async function listAppBranches(appId: string): Promise<string[]> {
   const { data } = await http.get<string[]>(`/apps/${appId}/branches`);
   return data;

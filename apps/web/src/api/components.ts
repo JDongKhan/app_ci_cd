@@ -1,9 +1,20 @@
 import { http } from "./http";
 import type {
   AppComponentRecord,
+  ComponentAppOption,
   ComponentGraph,
   ComponentVersionResponse
 } from "@/types";
+
+// appId 有值时查询该应用的私有组件 + 公共组件；无值时查询全部组件
+export async function listComponentApps(
+  appId?: string
+): Promise<ComponentAppOption[]> {
+  const { data } = await http.get<ComponentAppOption[]>("/components/apps", {
+    params: appId ? { appId } : undefined
+  });
+  return data;
+}
 
 export async function listAppComponents(
   appId: string,

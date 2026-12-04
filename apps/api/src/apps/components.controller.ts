@@ -29,6 +29,12 @@ import {
 export class PublicComponentsController {
   constructor(private readonly componentsService: ComponentsService) {}
 
+  @Get("apps")
+  @UseGuards(JwtAuthGuard)
+  componentApps(@Query("appId") appId?: string) {
+    return this.componentsService.componentApps(appId);
+  }
+
   @Get()
   byCode(@Query("appCode") appCode: string) {
     return this.componentsService.byCode(appCode);
