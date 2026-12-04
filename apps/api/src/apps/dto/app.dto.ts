@@ -63,11 +63,6 @@ export class CreateAppDto {
   @IsString()
   @MaxLength(64)
   machine?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(64)
-  stack?: string | null;
 }
 
 export class UpdateAppDto extends CreateAppDto {}

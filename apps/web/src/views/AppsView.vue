@@ -63,7 +63,6 @@ const form = reactive({
   channels: "",
   isComponent: false,
   machine: "builder-01",
-  stack: "",
   branches: { ...DEFAULT_BRANCHES } as AppBranches
 });
 
@@ -123,7 +122,6 @@ function openCreate() {
   form.channels = "";
   form.isComponent = false;
   form.machine = "builder-01";
-  form.stack = "";
   form.branches = { ...DEFAULT_BRANCHES };
   dialogVisible.value = true;
   formRef.value?.clearValidate();
@@ -143,7 +141,6 @@ function openEdit(app: AppRecord) {
   form.channels = app.channels ?? "";
   form.isComponent = app.isComponent;
   form.machine = app.machine;
-  form.stack = app.stack ?? "";
   form.branches = { ...app.branches };
   dialogVisible.value = true;
   formRef.value?.clearValidate();
@@ -167,8 +164,7 @@ async function submit() {
     channels: form.channels.trim() || null,
     isComponent: form.isComponent,
     branches: { ...form.branches },
-    machine: form.machine.trim() || "builder-01",
-    stack: form.stack.trim() || null
+    machine: form.machine.trim() || "builder-01"
   };
 
   submitting.value = true;
@@ -269,10 +265,9 @@ async function removeApp(app: AppRecord) {
           </template>
         </el-table-column>
 
-        <el-table-column label="仓库 / 技术栈" min-width="220" show-overflow-tooltip>
+        <el-table-column label="仓库" min-width="240" show-overflow-tooltip>
           <template #default="{ row }">
             <div class="app-repo">{{ row.repo }}</div>
-            <div class="app-stack">{{ row.stack || "未填写技术栈" }}</div>
           </template>
         </el-table-column>
 
@@ -411,10 +406,6 @@ async function removeApp(app: AppRecord) {
               placeholder="多个渠道用逗号隔开，如 official,googleplay,huawei"
             />
             <span class="field-hint">打包弹窗的渠道下拉从这里读取，支持多个，逗号分隔。</span>
-          </el-form-item>
-
-          <el-form-item label="技术栈">
-            <el-input v-model="form.stack" placeholder="例如 Flutter 3.24" />
           </el-form-item>
 
           <el-form-item class="full-span" label="分支映射">

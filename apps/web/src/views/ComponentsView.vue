@@ -7,16 +7,16 @@ import {
   addAppComponentWithDependencies,
   fetchComponentGraph,
   listAppComponents,
-  removeAppComponent
+  removeAppComponent,
+  updateComponentDependencies
 } from "@/api/components";
 import { getErrorMessage } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
+import ComponentDependencyGraph from "@/components/components/ComponentDependencyGraph.vue";
 import type {
   AppComponentRecord,
   AppRecord,
-  ComponentGraph,
-  ComponentGraphEdge,
-  ComponentGraphNode
+  ComponentGraph
 } from "@/types";
 
 const auth = useAuthStore();
@@ -38,6 +38,18 @@ const addLoading = ref(false);
 const submitting = ref(false);
 
 const apiVisible = ref(false);
+
+const depVisible = ref(false);
+const depRow = ref<AppComponentRecord | null>(null);
+const depSelected = ref<string[]>([]);
+const depExisting = ref<Set<string>>(new Set());
+const depLoading = ref(false);
+const depSubmitting = ref(false);
+
+const dependencyEditOptions = computed(() => {
+  const selfId = depRow.value?.component.id;
+  return componentApps.value.filter((app) => app.id !== selfId);
+});
 
 // 顶部只选择应用，组件仅作为应用下的依赖项展示
 const hostApps = computed(() => apps.value.filter((app) => !app.isComponent));
@@ -61,127 +73,10 @@ const dependencyOptions = computed(() =>
   )
 );
 
-const GRAPH_NODE_WIDTH = 200;
-const GRAPH_NODE_HEIGHT = 64;
-const GRAPH_COL_GAP = 40;
-const GRAPH_ROW_GAP = 88;
-const GRAPH_PADDING = 28;
-
-type GraphLayoutNode = ComponentGraphNode & { x: number; y: number };
-type GraphLayoutEdge = ComponentGraphEdge & { d: string };
-
-// 按依赖深度从上到下分层排版
-const graphLayout = computed<{
-  width: number;
-  height: number;
-  nodes: GraphLayoutNode[];
-  edges: GraphLayoutEdge[];
-} | null>(() => {
-  if (!graph.value) return null;
-
-  // 用最长路径分层，保证所有依赖边都是从上层指向下层，避免同层节点之间出现回边
-  const graphNodes = graph.value.nodes;
-  const graphEdges = graph.value.edges;
-  const outgoing = new Map<string, string[]>();
-  const indegree = new Map<string, number>();
-
-  for (const node of graphNodes) {
-    outgoing.set(node.id, []);
-    indegree.set(node.id, 0);
-  }
-  for (const edge of graphEdges) {
-    if (!outgoing.has(edge.source) || !indegree.has(edge.target)) continue;
-    outgoing.get(edge.source)!.push(edge.target);
-    indegree.set(edge.target, (indegree.get(edge.target) ?? 0) + 1);
-  }
-
-  const layerOf = new Map<string, number>(graphNodes.map((node) => [node.id, 0]));
-  const queue = graphNodes
-    .filter((node) => (indegree.get(node.id) ?? 0) === 0)
-    .map((node) => node.id);
-
-  while (queue.length) {
-    const id = queue.shift()!;
-    for (const next of outgoing.get(id) ?? []) {
-      layerOf.set(next, Math.max(layerOf.get(next) ?? 0, (layerOf.get(id) ?? 0) + 1));
-      const nextIndegree = (indegree.get(next) ?? 1) - 1;
-      indegree.set(next, nextIndegree);
-      if (nextIndegree === 0) {
-        queue.push(next);
-      }
-    }
-  }
-
-  const layers = new Map<number, ComponentGraphNode[]>();
-  for (const node of graphNodes) {
-    const depth = layerOf.get(node.id) ?? node.depth;
-    const list = layers.get(depth) ?? [];
-    list.push(node);
-    layers.set(depth, list);
-  }
-
-  const depths = Array.from(layers.keys()).sort((a, b) => a - b);
-  const layerCount = depths.length ? depths[depths.length - 1] + 1 : 1;
-  const layerWidth = (count: number) =>
-    count * GRAPH_NODE_WIDTH + Math.max(count - 1, 0) * GRAPH_COL_GAP;
-  const maxLayerWidth = Math.max(
-    ...depths.map((depth) => layerWidth(layers.get(depth)!.length)),
-    GRAPH_NODE_WIDTH
-  );
-
-  const width = GRAPH_PADDING * 2 + maxLayerWidth;
-  const height =
-    GRAPH_PADDING * 2 +
-    layerCount * GRAPH_NODE_HEIGHT +
-    Math.max(layerCount - 1, 0) * GRAPH_ROW_GAP;
-
-  const contentLeft = GRAPH_PADDING;
-  const positions = new Map<string, { x: number; y: number }>();
-  for (const depth of depths) {
-    const list = layers.get(depth)!;
-    const currentWidth = layerWidth(list.length);
-    const startX = contentLeft + (maxLayerWidth - currentWidth) / 2;
-    list.forEach((node, index) => {
-      positions.set(node.id, {
-        x: startX + index * (GRAPH_NODE_WIDTH + GRAPH_COL_GAP),
-        y: GRAPH_PADDING + depth * (GRAPH_NODE_HEIGHT + GRAPH_ROW_GAP)
-      });
-    });
-  }
-
-  const nodes: GraphLayoutNode[] = graph.value.nodes
-    .filter((node) => positions.has(node.id))
-    .map((node) => ({ ...node, ...positions.get(node.id)! }));
-
-  // 只绘制相邻层级之间的依赖，跨层级关系不画线
-  const edges: GraphLayoutEdge[] = graph.value.edges
-    .filter((edge) => {
-      if (!positions.has(edge.source) || !positions.has(edge.target)) {
-        return false;
-      }
-      const sourceLayer = layerOf.get(edge.source) ?? 0;
-      const targetLayer = layerOf.get(edge.target) ?? 0;
-      return targetLayer - sourceLayer === 1;
-    })
-    .map((edge) => {
-      const source = positions.get(edge.source)!;
-      const target = positions.get(edge.target)!;
-      const x1 = source.x + GRAPH_NODE_WIDTH / 2;
-      const y1 = source.y + GRAPH_NODE_HEIGHT;
-      const x2 = target.x + GRAPH_NODE_WIDTH / 2;
-      const y2 = target.y;
-      const curve = Math.max(32, (y2 - y1) / 2);
-
-      return {
-        ...edge,
-        d: `M ${x1} ${y1} C ${x1} ${y1 + curve}, ${x2} ${
-          y2 - curve
-        }, ${x2} ${y2}`
-      };
-    });
-
-  return { width, height, nodes, edges };
-});
+async function onGraphSaved(next: ComponentGraph) {
+  graph.value = next;
+  await loadComponents();
+}
 
 const apiSample = computed(() =>
   JSON.stringify(
@@ -321,7 +216,7 @@ async function onAddComponentChange() {
 
   addLoading.value = true;
   try {
-    const rows = await listAppComponents(addComponentId.value);
+    const rows = await listAppComponents(addComponentId.value, true);
     const existing = new Set(rows.map((row) => row.component.id));
     dependencyExisting.value = existing;
     // 已有依赖默认勾选并禁用，便于看到当前依赖状态
@@ -377,6 +272,43 @@ async function submitAdd() {
     ElMessage.error(getErrorMessage(error, "添加组件失败"));
   } finally {
     submitting.value = false;
+  }
+}
+
+async function openDependencies(row: AppComponentRecord) {
+  depRow.value = row;
+  depSelected.value = [];
+  depExisting.value = new Set();
+  depVisible.value = true;
+  depLoading.value = true;
+  try {
+    const rows = await listAppComponents(row.component.id, true);
+    depExisting.value = new Set(rows.map((item) => item.component.id));
+    depSelected.value = Array.from(depExisting.value);
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "加载组件依赖失败"));
+  } finally {
+    depLoading.value = false;
+  }
+}
+
+async function submitDependencies() {
+  if (!depRow.value || !selectedAppId.value) return;
+
+  depSubmitting.value = true;
+  try {
+    await updateComponentDependencies(
+      selectedAppId.value,
+      depRow.value.component.id,
+      depSelected.value
+    );
+    ElMessage.success("依赖关系已更新");
+    depVisible.value = false;
+    await refreshAfterChange();
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "保存依赖关系失败"));
+  } finally {
+    depSubmitting.value = false;
   }
 }
 
@@ -447,7 +379,7 @@ onMounted(loadApps);
           :value="app.id"
         />
       </el-select>
-      <span class="muted-text">{{ components.length }} 个组件</span>
+      <span class="muted-text">{{ components.length }} 个组件（含间接依赖）</span>
       <el-button :icon="Refresh" @click="refreshCurrent">刷新</el-button>
     </section>
 
@@ -459,6 +391,16 @@ onMounted(loadApps);
               <template #default="{ row }">
                 <div class="comp-name">{{ row.component.name }}</div>
                 <div class="comp-code">{{ row.component.code }}</div>
+              </template>
+            </el-table-column>
+            <el-table-column label="来源" width="170">
+              <template #default="{ row }">
+                <el-tag v-if="row.direct !== false" size="small" type="success">
+                  直接依赖
+                </el-tag>
+                <span v-else class="via-hint">
+                  由 {{ (row.via || []).join("、") }} 引入
+                </span>
               </template>
             </el-table-column>
             <el-table-column label="仓库地址" min-width="280">
@@ -474,9 +416,18 @@ onMounted(loadApps);
             <el-table-column label="添加时间" width="180">
               <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
             </el-table-column>
-            <el-table-column v-if="canEdit" label="" width="90" align="right">
+            <el-table-column v-if="canEdit" label="操作" width="150" align="right">
               <template #default="{ row }">
-                <el-button link type="danger" @click="remove(row)">移除</el-button>
+                <el-button link type="primary" @click="openDependencies(row)">依赖</el-button>
+                <el-button
+                  v-if="row.direct !== false"
+                  link
+                  type="danger"
+                  @click="remove(row)"
+                >
+                  移除
+                </el-button>
+                <span v-else class="muted-text">间接</span>
               </template>
             </el-table-column>
           </el-table>
@@ -489,64 +440,15 @@ onMounted(loadApps);
 
       <el-tab-pane label="依赖图" name="graph">
         <section v-loading="graphLoading" class="table-card graph-card">
-          <template v-if="graphLayout && graphLayout.nodes.length > 1">
-            <div class="graph-legend">
-              <span class="legend-item"><i class="legend-dot app" />应用</span>
-              <span class="legend-item"><i class="legend-dot component" />组件</span>
-              <span class="graph-note">箭头方向：宿主 → 依赖</span>
-            </div>
-            <div class="graph-scroll">
-              <svg
-                :width="graphLayout.width"
-                :height="graphLayout.height"
-                class="graph-canvas"
-              >
-                <defs>
-                  <marker
-                    id="component-graph-arrow"
-                    viewBox="0 0 10 10"
-                    refX="9"
-                    refY="5"
-                    markerWidth="6"
-                    markerHeight="6"
-                    orient="auto"
-                  >
-                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
-                  </marker>
-                </defs>
-                <path
-                  v-for="edge in graphLayout.edges"
-                  :key="`${edge.source}-${edge.target}`"
-                  :d="edge.d"
-                  class="graph-edge"
-                  marker-end="url(#component-graph-arrow)"
-                />
-                <g
-                  v-for="node in graphLayout.nodes"
-                  :key="node.id"
-                  :transform="`translate(${node.x}, ${node.y})`"
-                >
-                  <rect
-                    :width="GRAPH_NODE_WIDTH"
-                    :height="GRAPH_NODE_HEIGHT"
-                    rx="10"
-                    class="graph-node"
-                    :class="node.isComponent ? 'component' : 'root'"
-                  />
-                  <text x="20" y="26" class="graph-node-name">{{ node.name }}</text>
-                  <text x="20" y="46" class="graph-node-code">{{ node.code }}</text>
-                  <text
-                    :x="GRAPH_NODE_WIDTH - 20"
-                    y="26"
-                    text-anchor="end"
-                    class="graph-node-type"
-                  >
-                    {{ node.isComponent ? "组件" : "应用" }}
-                  </text>
-                </g>
-              </svg>
-            </div>
-          </template>
+          <ComponentDependencyGraph
+            v-if="graph"
+            :graph="graph"
+            :components="componentApps"
+            :app-id="selectedAppId"
+            :can-edit="canEdit"
+            @saved="onGraphSaved"
+          />
+
           <div v-else-if="!graphLoading" class="empty-state">
             <div class="empty-title">该应用还没有依赖组件</div>
             <p>点击右上角「新增组件」后，这里会展示应用与组件之间的依赖关系。</p>
@@ -554,6 +456,37 @@ onMounted(loadApps);
         </section>
       </el-tab-pane>
     </el-tabs>
+
+    <el-dialog v-model="depVisible" title="编辑组件依赖" width="560px" destroy-on-close>
+      <p class="dialog-hint">
+        勾选「{{ depRow?.component.name }}」依赖的其他组件；保存后会替换它当前的依赖关系。
+      </p>
+      <div v-loading="depLoading" class="dep-editor">
+        <el-checkbox-group
+          v-if="dependencyEditOptions.length"
+          v-model="depSelected"
+          class="comp-pool"
+        >
+          <label
+            v-for="app in dependencyEditOptions"
+            :key="app.id"
+            class="comp-option"
+          >
+            <el-checkbox :value="app.id">
+              <b>{{ app.name }}</b>
+              <span class="comp-option-meta">{{ app.code }}</span>
+            </el-checkbox>
+          </label>
+        </el-checkbox-group>
+        <span v-else class="dialog-hint">没有可依赖的其他组件。</span>
+      </div>
+      <template #footer>
+        <el-button @click="depVisible = false">取消</el-button>
+        <el-button type="primary" :loading="depSubmitting" @click="submitDependencies">
+          保存
+        </el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="addVisible" title="新增组件" width="560px" destroy-on-close>
       <p class="dialog-hint">
@@ -584,14 +517,17 @@ onMounted(loadApps);
         </el-form-item>
 
         <el-form-item label="依赖组件（可选）">
-          <div v-if="addComponentId && dependencyOptions.length" class="comp-pool">
+          <el-checkbox-group
+            v-if="addComponentId && dependencyOptions.length"
+            v-model="dependencyIds"
+            class="comp-pool"
+          >
             <label
               v-for="app in dependencyOptions"
               :key="app.id"
               class="comp-option"
             >
               <el-checkbox
-                v-model="dependencyIds"
                 :value="app.id"
                 :disabled="dependencyExisting.has(app.id)"
               >
@@ -602,7 +538,7 @@ onMounted(loadApps);
                 </span>
               </el-checkbox>
             </label>
-          </div>
+          </el-checkbox-group>
           <span v-else class="dialog-hint">
             {{
               addComponentId
@@ -667,6 +603,11 @@ Content-Type: application/json
   font-size: 11px;
 }
 
+.via-hint {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
 .mono {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11.5px;
@@ -678,90 +619,7 @@ Content-Type: application/json
 
 .graph-card {
   min-height: 220px;
-  padding: 18px 20px;
-}
-
-.graph-legend {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 12px;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.legend-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
-}
-
-.legend-dot.app {
-  background: #1d4ed8;
-}
-
-.legend-dot.component {
-  background: #15803d;
-}
-
-.graph-note {
-  margin-left: auto;
-}
-
-.graph-scroll {
-  overflow: auto;
-}
-
-.graph-canvas {
-  display: block;
-  margin: 0 auto;
-}
-
-.graph-edge {
-  fill: none;
-  stroke: #cbd5e1;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.graph-node {
-  fill: #ffffff;
-  stroke: var(--line);
-  stroke-width: 1;
-}
-
-.graph-node.root {
-  fill: #eef3ff;
-  stroke: #bfd3ff;
-}
-
-.graph-node.component {
-  fill: #f0fdf4;
-  stroke: #bbf7d0;
-}
-
-.graph-node-name {
-  fill: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.graph-node-code {
-  fill: var(--muted);
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10.5px;
-}
-
-.graph-node-type {
-  fill: var(--muted);
-  font-size: 10px;
+  padding: 16px 18px 18px;
 }
 
 .empty-state {
@@ -778,6 +636,10 @@ Content-Type: application/json
   margin: 8px 0 0;
   color: var(--muted);
   font-size: 12.5px;
+}
+
+.dep-editor {
+  min-height: 48px;
 }
 
 .comp-pool {

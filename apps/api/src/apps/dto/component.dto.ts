@@ -26,6 +26,22 @@ export class AddComponentWithDependenciesDto {
   dependencyAppIds?: string[];
 }
 
+export class UpdateComponentDependenciesDto {
+  @IsArray()
+  @IsString({ each: true })
+  dependencyAppIds: string[];
+}
+
+export class SaveComponentGraphDto {
+  @IsOptional()
+  @IsArray()
+  addEdges?: { source: string; target: string }[];
+
+  @IsOptional()
+  @IsArray()
+  removeEdges?: { source: string; target: string }[];
+}
+
 export class UpdateComponentVersionDto {
   @IsString()
   @MinLength(1)

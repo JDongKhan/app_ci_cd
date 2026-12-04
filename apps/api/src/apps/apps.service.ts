@@ -19,7 +19,6 @@ type AppRecord = {
   isComponent: boolean;
   branchesJson: string;
   machine: string;
-  stack: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -145,8 +144,7 @@ export class AppsService {
       channels: dto.channels?.trim() || null,
       isComponent: Boolean(dto.isComponent),
       branchesJson: JSON.stringify(this.normalizeBranches(dto.branches)),
-      machine: dto.machine?.trim() || "builder-01",
-      stack: dto.stack?.trim() || null
+      machine: dto.machine?.trim() || "builder-01"
     };
   }
 
@@ -189,7 +187,6 @@ export class AppsService {
       isComponent: app.isComponent,
       branches: this.parseBranches(app.branchesJson),
       machine: app.machine,
-      stack: app.stack,
       createdAt: app.createdAt,
       updatedAt: app.updatedAt
     };

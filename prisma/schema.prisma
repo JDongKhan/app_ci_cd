@@ -60,7 +60,6 @@ model App {
   isComponent     Boolean  @default(false) @map("is_component")
   branchesJson    String   @map("branches_json")
   machine         String   @default("builder-01")
-  stack           String?
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 

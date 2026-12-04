@@ -94,7 +94,6 @@ export interface AppRecord {
   isComponent: boolean;
   branches: AppBranches;
   machine: string;
-  stack: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -112,13 +111,14 @@ export interface AppPayload {
   isComponent?: boolean;
   branches?: Partial<AppBranches>;
   machine?: string;
-  stack?: string | null;
 }
 
 export interface AppComponentRecord {
   id: string;
   version: string | null;
   createdAt: string;
+  direct?: boolean;
+  via?: string[];
   component: {
     id: string;
     name: string;
@@ -138,6 +138,8 @@ export interface ComponentVersionResponse {
     code: string;
     repo: string;
     version: string;
+    depth?: number;
+    transitive?: boolean;
   }[];
 }
 

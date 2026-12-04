@@ -6,9 +6,13 @@ import type {
 } from "@/types";
 
 export async function listAppComponents(
-  appId: string
+  appId: string,
+  directOnly = false
 ): Promise<AppComponentRecord[]> {
-  const { data } = await http.get<AppComponentRecord[]>(`/apps/${appId}/components`);
+  const { data } = await http.get<AppComponentRecord[]>(
+    `/apps/${appId}/components`,
+    { params: directOnly ? { direct: "true" } : undefined }
+  );
   return data;
 }
 
@@ -17,6 +21,27 @@ export async function fetchComponentGraph(
 ): Promise<ComponentGraph> {
   const { data } = await http.get<ComponentGraph>(
     `/apps/${appId}/components/graph`
+  );
+  return data;
+}
+
+export interface ComponentGraphEdgePayload {
+  source: string;
+  target: string;
+}
+
+export interface SaveComponentGraphPayload {
+  addEdges: ComponentGraphEdgePayload[];
+  removeEdges: ComponentGraphEdgePayload[];
+}
+
+export async function saveComponentGraph(
+  appId: string,
+  payload: SaveComponentGraphPayload
+): Promise<ComponentGraph> {
+  const { data } = await http.put<ComponentGraph>(
+    `/apps/${appId}/components/graph`,
+    payload
   );
   return data;
 }
@@ -40,6 +65,18 @@ export async function addAppComponentWithDependencies(
   const { data } = await http.post<AppComponentRecord[]>(
     `/apps/${appId}/components/with-dependencies`,
     { componentAppId, dependencyAppIds }
+  );
+  return data;
+}
+
+export async function updateComponentDependencies(
+  appId: string,
+  componentAppId: string,
+  dependencyAppIds: string[]
+): Promise<AppComponentRecord[]> {
+  const { data } = await http.put<AppComponentRecord[]>(
+    `/apps/${appId}/components/${componentAppId}/dependencies`,
+    { dependencyAppIds }
   );
   return data;
 }
