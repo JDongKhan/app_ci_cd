@@ -25,7 +25,6 @@ const visible = computed({
 interface PipelineDraft {
   key: number;
   appId: string;
-  name: string;
   branch: string;
 }
 
@@ -43,13 +42,8 @@ function defaultBranch(task: TaskDetail | null | undefined): string {
   return `feature/task-${shortId}`;
 }
 
-function appNameOf(row: PipelineDraft): string {
-  const app = apps.value.find((item) => item.id === row.appId);
-  return app ? `${app.name} · ${app.artifactType}` : "";
-}
-
 function newRow(branch = ""): PipelineDraft {
-  return { key: keySeed++, appId: "", name: "", branch };
+  return { key: keySeed++, appId: "", branch };
 }
 
 function addRow() {
@@ -59,12 +53,6 @@ function addRow() {
 function removeRow(index: number) {
   if (rows.value.length === 1) return;
   rows.value.splice(index, 1);
-}
-
-function onAppChange(row: PipelineDraft) {
-  if (!row.name.trim()) {
-    row.name = appNameOf(row);
-  }
 }
 
 function clearBranchCache() {
@@ -110,7 +98,6 @@ async function load() {
     const firstApp = apps.value[0];
     const firstRow = newRow(defaultBranch(props.task));
     firstRow.appId = firstApp?.id ?? "";
-    firstRow.name = firstApp ? `${firstApp.name} · ${firstApp.artifactType}` : "";
     rows.value = [firstRow];
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载应用列表失败"));
@@ -161,7 +148,6 @@ async function submit() {
       rows.value.map((row) =>
         createPipeline(taskId, {
           appId: row.appId,
-          name: row.name.trim() || undefined,
           branch: row.branch.trim()
         })
       )
@@ -204,7 +190,7 @@ async function submit() {
 <template>
   <el-dialog v-model="visible" title="新建 CI 流水" width="720px" destroy-on-close>
     <p class="dialog-hint">
-      一次可创建多条流水，每条可选择不同的应用与 Feature 分支；组件应用也可建流水，供依赖它的应用检查发布状态。分支不存在时会自动创建并推送到远端。分支名包含
+      一次可创建多条流水，每条可选择不同的应用与 Feature 分支；流水名称默认按「应用名 + 创建时间」自动生成。组件应用也可建流水，供依赖它的应用检查发布状态。分支不存在时会自动创建并推送到远端。分支名包含
       <code>conflict</code> 时会模拟合并冲突，便于演示冲突处理。
     </p>
 
@@ -229,19 +215,18 @@ async function submit() {
               v-model="row.appId"
               class="full-width"
               placeholder="选择应用"
-              @change="onAppChange(row)"
             >
               <el-option
                 v-for="app in apps"
                 :key="app.id"
-                :label="`${app.name} · ${app.platform.toUpperCase()} · ${app.artifactType}${app.isComponent ? ' · 组件' : ''}`"
+                :label="
+                  app.isComponent
+                    ? `${app.name} · ${app.platform.toUpperCase()} · 组件`
+                    : `${app.name} · ${app.platform.toUpperCase()} · ${app.artifactType}`
+                "
                 :value="app.id"
               />
             </el-select>
-          </el-form-item>
-
-          <el-form-item label="流水名称">
-            <el-input v-model="row.name" placeholder="默认按应用与产物类型生成" />
           </el-form-item>
 
           <el-form-item label="Feature 分支" required>

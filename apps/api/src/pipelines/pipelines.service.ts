@@ -160,7 +160,7 @@ export class PipelinesService {
       data: {
         taskId,
         appId: app.id,
-        name: dto.name?.trim() || `${app.name} · ${app.artifactType}`,
+        name: dto.name?.trim() || this.defaultPipelineName(app.name),
         branch
       },
       include: PIPELINE_INCLUDE
@@ -782,6 +782,15 @@ export class PipelinesService {
       failReason: build.failReason,
       createdAt: build.createdAt
     };
+  }
+
+  private defaultPipelineName(appName: string): string {
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+
+    return `${appName} · ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+      now.getDate()
+    )} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
   }
 
   private serialize(

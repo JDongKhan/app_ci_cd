@@ -134,6 +134,29 @@ export interface ComponentVersionResponse {
   }[];
 }
 
+export interface ComponentGraphNode {
+  id: string;
+  name: string;
+  code: string;
+  repo: string;
+  platform: AppPlatform;
+  isComponent: boolean;
+  depth: number;
+  version: string | null;
+}
+
+export interface ComponentGraphEdge {
+  source: string;
+  target: string;
+  version: string | null;
+}
+
+export interface ComponentGraph {
+  app: { id: string; name: string; code: string };
+  nodes: ComponentGraphNode[];
+  edges: ComponentGraphEdge[];
+}
+
 export type AuditAction = "create" | "update" | "delete";
 
 export interface AuditLogRecord {
@@ -409,6 +432,7 @@ export interface PipelineDependencyCheck {
   taskId: string;
   satisfied: boolean;
   checked: PipelineDependencyItem[];
+  skipped: PipelineDependencyItem[];
   missing: PipelineDependencyItem[];
 }
 

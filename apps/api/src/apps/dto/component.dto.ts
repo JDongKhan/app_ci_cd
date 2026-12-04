@@ -1,6 +1,7 @@
 import {
   ArrayNotEmpty,
   IsArray,
+  IsOptional,
   IsString,
   MaxLength,
   MinLength
@@ -11,6 +12,18 @@ export class AddComponentsDto {
   @ArrayNotEmpty()
   @IsString({ each: true })
   componentAppIds: string[];
+}
+
+export class AddComponentWithDependenciesDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  componentAppId: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  dependencyAppIds?: string[];
 }
 
 export class UpdateComponentVersionDto {

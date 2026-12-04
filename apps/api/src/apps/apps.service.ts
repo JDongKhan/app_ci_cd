@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { BRANCH_STAGES, BranchStage } from "../common/constants";
 import { GitService } from "../common/git.service";
@@ -85,6 +85,33 @@ export class AppsService {
       this.handleUniqueError(error);
       throw error;
     }
+  }
+
+  async remove(id: string) {
+    const app = await this.prisma.app.findUnique({ where: { id } });
+    if (!app) {
+      throw new NotFoundException("应用不存在");
+    }
+
+    const pipelineCount = await this.prisma.pipeline.count({
+      where: { appId: id }
+    });
+    if (pipelineCount > 0) {
+      throw new BadRequestException("该应用下还有 CI 流水，请先删除相关流水");
+    }
+
+    const usedBy = await this.prisma.appComponent.count({
+      where: { componentAppId: id }
+    });
+    if (usedBy > 0) {
+      throw new BadRequestException(
+        "该应用正被其他应用作为组件依赖，请先在组件管理中移除"
+      );
+    }
+
+    // 应用自身的组件依赖行会按 schema 的级联规则一并删除
+    await this.prisma.app.delete({ where: { id } });
+    return { ok: true };
   }
 
   private buildData(dto: CreateAppDto) {

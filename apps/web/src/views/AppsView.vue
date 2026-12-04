@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
-import { ElMessage, type FormInstance, type FormRules } from "element-plus";
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { Plus, Refresh } from "@element-plus/icons-vue";
-import { createApp, listApps, updateApp } from "@/api/apps";
+import { createApp, deleteApp, listApps, updateApp } from "@/api/apps";
 import { getErrorMessage } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
 import type {
@@ -192,6 +192,26 @@ async function submit() {
 }
 
 onMounted(load);
+
+async function removeApp(app: AppRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除应用「${app.name}」？删除后该应用的组件依赖关系也会一并移除。`,
+      "删除应用",
+      { type: "warning", confirmButtonText: "删除", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+
+  try {
+    await deleteApp(app.id);
+    ElMessage.success("应用已删除");
+    await load();
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "删除应用失败"));
+  }
+}
 </script>
 
 <template>
@@ -272,13 +292,12 @@ onMounted(load);
           </div>
 
           <div class="app-foot">
-            <el-button
-              v-if="auth.hasPermission('app_edit')"
-              size="small"
-              @click="openEdit(app)"
-            >
-              编辑配置
-            </el-button>
+            <template v-if="auth.hasPermission('app_edit')">
+              <el-button size="small" @click="openEdit(app)">编辑配置</el-button>
+              <el-button size="small" type="danger" plain @click="removeApp(app)">
+                删除
+              </el-button>
+            </template>
             <span v-else class="readonly-hint">只读 · 无应用编辑权限</span>
           </div>
         </article>

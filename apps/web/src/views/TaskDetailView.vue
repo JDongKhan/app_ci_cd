@@ -815,7 +815,9 @@ onBeforeUnmount(() => {
                       <div class="pipe-name">
                         {{ pipeline.name }}
                         <span class="platform-tag">{{ pipeline.app.platform.toUpperCase() }}</span>
-                        <span class="artifact-tag">{{ pipeline.app.artifactType }}</span>
+                        <span v-if="!pipeline.app.isComponent" class="artifact-tag">
+                          {{ pipeline.app.artifactType }}
+                        </span>
                         <span v-if="pipeline.app.isComponent" class="component-tag">组件</span>
                       </div>
                       <div class="pipe-repo">{{ pipeline.app.repo }}</div>
@@ -1187,7 +1189,11 @@ onBeforeUnmount(() => {
             v-if="buildDependencies && !buildDependencies.checked.length"
             class="dependency-empty"
           >
-            该应用没有依赖组件，可直接打包。
+            {{
+              buildDependencies.skipped.length
+                ? "依赖组件都还没有创建流水，已跳过校验。"
+                : "该应用没有依赖组件，可直接打包。"
+            }}
           </p>
           <div v-else-if="buildDependencies" class="dependency-list">
             <div
@@ -1215,6 +1221,12 @@ onBeforeUnmount(() => {
               </span>
             </div>
           </div>
+          <p
+            v-if="buildDependencies?.checked.length && buildDependencies.skipped.length"
+            class="dependency-empty"
+          >
+            另有 {{ buildDependencies.skipped.length }} 个依赖组件未创建流水，已跳过校验。
+          </p>
         </div>
 
         <el-form label-position="top">

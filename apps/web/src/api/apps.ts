@@ -20,3 +20,7 @@ export async function updateApp(id: string, payload: AppPayload): Promise<AppRec
   const { data } = await http.put<AppRecord>(`/apps/${id}`, payload);
   return data;
 }
+
+export async function deleteApp(id: string): Promise<void> {
+  await http.delete(`/apps/${id}`);
+}

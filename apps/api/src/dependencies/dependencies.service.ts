@@ -84,6 +84,7 @@ export interface DependencyCheck {
   taskId: string;
   satisfied: boolean;
   checked: DependencyItem[];
+  skipped: DependencyItem[];
   missing: DependencyItem[];
 }
 
@@ -129,6 +130,7 @@ export class DependenciesService {
     }
 
     const checked: DependencyItem[] = [];
+    const skipped: DependencyItem[] = [];
     const visited = new Set<string>([appId]);
     const queue: { row: ComponentRow; depth: number }[] = (
       componentMap.get(appId) ?? []
@@ -142,8 +144,7 @@ export class DependenciesService {
       visited.add(componentId);
 
       const resolved = await this.resolve(componentId, taskId, stage);
-
-      checked.push({
+      const base = {
         appId: componentId,
         name: row.componentApp.name,
         code: row.componentApp.code,
@@ -151,22 +152,34 @@ export class DependenciesService {
         platform: row.componentApp.platform,
         version: row.version,
         depth,
-        transitive: depth > 1,
-        satisfied: resolved.satisfied,
-        reason: resolved.satisfied
-          ? null
-          : this.missingReason(row.componentApp.name, stage, resolved),
-        pipeline: resolved.pipeline
-          ? {
-              id: resolved.pipeline.id,
-              status: resolved.pipeline.status,
-              statusLabel: pipelineStatusLabel(resolved.pipeline.status),
-              taskId: resolved.pipeline.taskId,
-              taskTitle: resolved.pipeline.title,
-              scope: resolved.scope ?? "other"
-            }
-          : null
-      });
+        transitive: depth > 1
+      };
+
+      if (resolved.pipeline) {
+        checked.push({
+          ...base,
+          satisfied: resolved.satisfied,
+          reason: resolved.satisfied
+            ? null
+            : this.missingReason(row.componentApp.name, stage, resolved),
+          pipeline: {
+            id: resolved.pipeline.id,
+            status: resolved.pipeline.status,
+            statusLabel: pipelineStatusLabel(resolved.pipeline.status),
+            taskId: resolved.pipeline.taskId,
+            taskTitle: resolved.pipeline.title,
+            scope: resolved.scope ?? "other"
+          }
+        });
+      } else {
+        // 没创建流水的组件不参与校验
+        skipped.push({
+          ...base,
+          satisfied: false,
+          reason: "还没有创建流水，已跳过校验",
+          pipeline: null
+        });
+      }
 
       for (const child of componentMap.get(componentId) ?? []) {
         queue.push({ row: child, depth: depth + 1 });
@@ -179,6 +192,7 @@ export class DependenciesService {
       taskId,
       satisfied: checked.every((item) => item.satisfied),
       checked,
+      skipped,
       missing: checked.filter((item) => !item.satisfied)
     };
   }

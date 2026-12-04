@@ -15,7 +15,7 @@ import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { RequirePermissions } from "../common/permissions.decorator";
 import { PermissionsGuard } from "../common/permissions.guard";
 import { ComponentsService } from "./components.service";
-import { AddComponentsDto, UpdateComponentVersionDto } from "./dto/component.dto";
+import { AddComponentWithDependenciesDto, AddComponentsDto, UpdateComponentVersionDto } from "./dto/component.dto";
 
 @ApiTags("components")
 @Controller("components")
@@ -46,6 +46,12 @@ export class AppComponentsController {
     return this.componentsService.list(appId);
   }
 
+  @Get("graph")
+  @RequirePermissions("components")
+  graph(@Param("appId") appId: string) {
+    return this.componentsService.graph(appId);
+  }
+
   @Post()
   @RequirePermissions("component_edit")
   add(
@@ -54,6 +60,16 @@ export class AppComponentsController {
     @CurrentUser() user: AuthUser
   ) {
     return this.componentsService.add(appId, dto, user);
+  }
+
+  @Post("with-dependencies")
+  @RequirePermissions("component_edit")
+  addWithDependencies(
+    @Param("appId") appId: string,
+    @Body() dto: AddComponentWithDependenciesDto,
+    @CurrentUser() user: AuthUser
+  ) {
+    return this.componentsService.addWithDependencies(appId, dto, user);
   }
 
   @Delete(":componentAppId")
