@@ -1,0 +1,70 @@
+apps/api/src/requirements/dto/requirement.dto.ts
+  h_7886559d21515a 30,45,47,52-69,74-92,95-105,112-118
+apps/api/src/requirements/requirements.controller.ts
+  h_7886559d21515a 9,12-14,59,65-87,104-125
+apps/api/src/requirements/requirements.service.ts
+  h_7886559d21515a 1-6,16-21,27-67,78-81,91-96,104-107,180,190-239,246-249,253-254,285,297,299-301,306-308,318-321,331,341,343-350,355-357,360,366-576,583,586,588-638,642-656,658,660-679,723-806,809-821,832,836-841,847
+apps/api/src/tasks/tasks.controller.ts
+  h_7886559d21515a 54-55
+apps/api/src/tasks/tasks.service.ts
+  h_7886559d21515a 169,176-208,302,311-312,341,464-468,472,477-503
+apps/web/src/api/requirements.ts
+  h_7886559d21515a 4,47-78,86-105
+apps/web/src/components/common/RichTextEditor.vue
+  h_7886559d21515a 1-155
+apps/web/src/components/requirements/RequirementDelegateDialog.vue
+  h_7886559d21515a 1-172
+apps/web/src/components/requirements/RequirementDrawer.vue
+  h_7886559d21515a 48
+apps/web/src/components/requirements/RequirementFormDialog.vue
+  h_7886559d21515a 7,11,40,49,51,63,78,86-93,116-118,142,211-213,215-230,233,239,241,249,251
+apps/web/src/components/requirements/RequirementQaMembersDialog.vue
+  h_7886559d21515a 4,6,10,25-26,28-30,34-48,55,68,70,73-83,85-93,103-106,109-110,113-114
+apps/web/src/components/requirements/RequirementScheduleDialog.vue
+  h_7886559d21515a 1-156
+apps/web/src/components/tasks/CommitListDialog.vue
+  h_7886559d21515a 5,37-41,98-114,160-165
+apps/web/src/config/permissions.ts
+  h_7886559d21515a 24,122-163,166-167
+apps/web/src/layouts/AppLayout.vue
+  h_7886559d21515a 20,42-48,88-102
+apps/web/src/router/index.ts
+  h_7886559d21515a 44,68
+apps/web/src/styles/main.css
+  h_7886559d21515a 201-204,1439-1476
+apps/web/src/types.ts
+  h_7886559d21515a 193-221,233,237-242,249-256,284,558,560
+apps/web/src/utils/rich-text.ts
+  h_7886559d21515a 1-158
+apps/web/src/views/HomeView.vue
+  h_7886559d21515a 299
+apps/web/src/views/ReqDetailView.vue
+  h_7886559d21515a 5-10,12,14-15,17-18,20-27,41,47-54,70-270,278-315,343-346,363-368,384-386,478-679,681,684-690,722-725,765-792,1009-1238
+apps/web/src/views/ReqsView.vue
+  h_7886559d21515a 178-179,220
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 5,80-86,155-159,664-673,729-740,765,1086-1101,1377-1385,2042-2047
+prisma/migrations/20261204160000_add_requirement_comments/migration.sql
+  h_7886559d21515a 1-14
+prisma/migrations/20261204170000_add_requirement_links/migration.sql
+  h_7886559d21515a 1-15
+prisma/migrations/20261204180000_add_requirement_delegates/migration.sql
+  h_7886559d21515a 1-18
+prisma/migrations/20261204190000_add_requirement_schedules/migration.sql
+  h_7886559d21515a 1-8
+prisma/migrations/20261204200000_add_requirement_hours/migration.sql
+  h_7886559d21515a 1-6
+prisma/schema.prisma
+  h_7886559d21515a 32-34,102-107,117-120,125-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "aa86a99b8a51b980511835acb00d28d7728c3aee",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
