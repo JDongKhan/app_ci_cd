@@ -19,7 +19,8 @@ const PLATFORM_OPTIONS: { value: AppPlatform; label: string }[] = [
   { value: "android", label: "Android" },
   { value: "ios", label: "iOS" },
   { value: "server", label: "服务端" },
-  { value: "web", label: "Web" }
+  { value: "web", label: "Web" },
+  { value: "flutter", label: "Flutter" }
 ];
 
 const ARTIFACT_OPTIONS: ArtifactType[] = ["apk", "ipa", "jar", "war"];
@@ -204,7 +205,12 @@ onMounted(load);
       </div>
       <div class="head-actions">
         <el-button :icon="Refresh" @click="load">刷新</el-button>
-        <el-button v-if="auth.isAdmin" type="primary" :icon="Plus" @click="openCreate">
+        <el-button
+          v-if="auth.hasPermission('app_edit')"
+          type="primary"
+          :icon="Plus"
+          @click="openCreate"
+        >
           新建应用
         </el-button>
       </div>
@@ -266,10 +272,14 @@ onMounted(load);
           </div>
 
           <div class="app-foot">
-            <el-button v-if="auth.isAdmin" size="small" @click="openEdit(app)">
+            <el-button
+              v-if="auth.hasPermission('app_edit')"
+              size="small"
+              @click="openEdit(app)"
+            >
               编辑配置
             </el-button>
-            <span v-else class="readonly-hint">只读 · 仅管理员可修改</span>
+            <span v-else class="readonly-hint">只读 · 无应用编辑权限</span>
           </div>
         </article>
       </div>
@@ -277,7 +287,12 @@ onMounted(load);
       <div v-else class="empty-card">
         <div class="empty-title">还没有应用</div>
         <p>应用描述仓库、构建脚本与产物，创建后才能在任务里挂 CI 流水。</p>
-        <el-button v-if="auth.isAdmin" type="primary" :icon="Plus" @click="openCreate">
+        <el-button
+          v-if="auth.hasPermission('app_edit')"
+          type="primary"
+          :icon="Plus"
+          @click="openCreate"
+        >
           新建应用
         </el-button>
       </div>
@@ -289,7 +304,7 @@ onMounted(load);
       width="720px"
       destroy-on-close
     >
-      <p class="dialog-hint">应用只描述仓库、构建脚本与产物，被流水引用；构建脚本等同执行任意命令，仅管理员可改。</p>
+      <p class="dialog-hint">应用只描述仓库、构建脚本与产物，被流水引用；构建脚本等同执行任意命令，请谨慎修改。</p>
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <div class="form-grid">
           <el-form-item class="full-span">
@@ -462,6 +477,11 @@ onMounted(load);
 .platform-web {
   background: #fff5e6;
   color: #b45309;
+}
+
+.platform-flutter {
+  background: #e6f7fb;
+  color: #0e7490;
 }
 
 .app-code {

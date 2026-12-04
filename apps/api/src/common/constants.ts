@@ -7,7 +7,7 @@ export type EditableRole = (typeof EDITABLE_ROLES)[number];
 export const LEVELS = ["l1", "l2", "l3"] as const;
 export type Level = (typeof LEVELS)[number];
 
-export const APP_PLATFORMS = ["android", "ios", "server", "web"] as const;
+export const APP_PLATFORMS = ["android", "ios", "server", "web", "flutter"] as const;
 export type AppPlatform = (typeof APP_PLATFORMS)[number];
 
 export const ARTIFACT_TYPES = ["apk", "ipa", "jar", "war"] as const;

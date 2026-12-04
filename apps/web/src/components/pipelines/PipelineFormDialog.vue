@@ -104,7 +104,7 @@ async function suggestBranches(
 async function load() {
   loading.value = true;
   try {
-    apps.value = (await listApps()).filter((app) => !app.isComponent);
+    apps.value = await listApps();
     clearBranchCache();
 
     const firstApp = apps.value[0];
@@ -204,7 +204,7 @@ async function submit() {
 <template>
   <el-dialog v-model="visible" title="新建 CI 流水" width="720px" destroy-on-close>
     <p class="dialog-hint">
-      一次可创建多条流水，每条可选择不同的应用与 Feature 分支；分支不存在时会自动创建并推送到远端。分支名包含
+      一次可创建多条流水，每条可选择不同的应用与 Feature 分支；组件应用也可建流水，供依赖它的应用检查发布状态。分支不存在时会自动创建并推送到远端。分支名包含
       <code>conflict</code> 时会模拟合并冲突，便于演示冲突处理。
     </p>
 
@@ -234,7 +234,7 @@ async function submit() {
               <el-option
                 v-for="app in apps"
                 :key="app.id"
-                :label="`${app.name} · ${app.platform.toUpperCase()} · ${app.artifactType}`"
+                :label="`${app.name} · ${app.platform.toUpperCase()} · ${app.artifactType}${app.isComponent ? ' · 组件' : ''}`"
                 :value="app.id"
               />
             </el-select>

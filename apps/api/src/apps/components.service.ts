@@ -43,7 +43,7 @@ export class ComponentsService {
     }
 
     const app = await this.prisma.app.findFirst({
-      where: { code, isComponent: false },
+      where: { code },
       orderBy: { createdAt: "asc" }
     });
 
@@ -75,13 +75,14 @@ export class ComponentsService {
     if (!app) {
       throw new NotFoundException("应用不存在");
     }
-    if (app.isComponent) {
-      throw new BadRequestException("组件应用不能再添加组件");
-    }
 
     const ids = Array.from(
       new Set(dto.componentAppIds.map((id) => id.trim()).filter(Boolean))
     );
+
+    if (!ids.length) {
+      throw new BadRequestException("请选择组件应用");
+    }
 
     const componentApps = await this.prisma.app.findMany({
       where: { id: { in: ids } }
@@ -104,6 +105,8 @@ export class ComponentsService {
     if (toAdd.length === 0) {
       throw new BadRequestException("所选组件都已添加");
     }
+
+    await this.assertNoCycle(appId, toAdd.map((item) => item.id));
 
     for (const item of toAdd) {
       const version = await this.readVersion(
@@ -133,7 +136,11 @@ export class ComponentsService {
       throw new NotFoundException("组件不存在");
     }
 
-    await this.prisma.appComponent.delete({ where: { id: row.id } });
+    await this.prisma.$transaction([
+      this.prisma.appComponent.delete({ where: { id: row.id } }),
+      // 组件从应用移除后，同步清理它自身依赖其他组件的关系
+      this.prisma.appComponent.deleteMany({ where: { appId: componentAppId } })
+    ]);
     return this.listRows(appId);
   }
 
@@ -143,7 +150,7 @@ export class ComponentsService {
     const version = dto.version.trim();
 
     const app = await this.prisma.app.findFirst({
-      where: { code: appCode, isComponent: false },
+      where: { code: appCode },
       orderBy: { createdAt: "asc" }
     });
     if (!app) {
@@ -185,8 +192,58 @@ export class ComponentsService {
     };
   }
 
-  private async listRows(appId: string) {
+  // 组件之间也允许互相依赖，但不能形成环
+  private async assertNoCycle(appId: string, componentAppIds: string[]) {
+    if (componentAppIds.includes(appId)) {
+      throw new BadRequestException("应用不能依赖自身");
+    }
+
     const rows = await this.prisma.appComponent.findMany({
+      select: { appId: true, componentAppId: true }
+    });
+
+    const graph = new Map<string, string[]>();
+    for (const row of rows) {
+      const list = graph.get(row.appId) ?? [];
+      list.push(row.componentAppId);
+      graph.set(row.appId, list);
+    }
+
+    for (const id of componentAppIds) {
+      const list = graph.get(appId) ?? [];
+      if (!list.includes(id)) list.push(id);
+      graph.set(appId, list);
+    }
+
+    for (const id of componentAppIds) {
+      if (this.reachable(graph, id, appId)) {
+        throw new BadRequestException("依赖关系存在循环，请检查组件依赖");
+      }
+    }
+  }
+
+  private reachable(
+    graph: Map<string, string[]>,
+    from: string,
+    to: string
+  ): boolean {
+    const stack = [from];
+    const visited = new Set<string>();
+
+    while (stack.length) {
+      const node = stack.pop()!;
+      if (node === to) return true;
+      if (visited.has(node)) continue;
+      visited.add(node);
+      for (const next of graph.get(node) ?? []) {
+        stack.push(next);
+      }
+    }
+
+    return false;
+  }
+
+  private async listRows(appId: string) {    const rows = await this.prisma.appComponent.findMany({
       where: { appId },
       include: { componentApp: { select: COMPONENT_APP_SELECT } },
       orderBy: { createdAt: "asc" }

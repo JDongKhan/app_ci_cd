@@ -67,7 +67,7 @@ export interface UpdateStaffPayload {
   active: boolean;
 }
 
-export type AppPlatform = "android" | "ios" | "server" | "web";
+export type AppPlatform = "android" | "ios" | "server" | "web" | "flutter";
 export type ArtifactType = "apk" | "ipa" | "jar" | "war";
 export type BranchStage = "qa" | "uat" | "release" | "master";
 
@@ -297,6 +297,7 @@ export interface TaskDetail extends TaskSummary {
   createdAt: string;
   updatedAt: string;
   pipelines: Pipeline[];
+  componentPipelineCount: number;
 }
 
 export interface PipelineMerge {
@@ -362,6 +363,7 @@ export interface Pipeline {
     artifactType: ArtifactType;
     repo: string;
     channels: string | null;
+    isComponent: boolean;
     branches: AppBranches;
   };
   rework: { from: string; reason: string | null; by: string | null; at: string | null } | null;
@@ -376,6 +378,38 @@ export interface PipelinePayload {
   appId: string;
   name?: string;
   branch: string;
+}
+
+export type DependencyStage = "qa" | "uat" | "release";
+
+export interface PipelineDependencyItem {
+  appId: string;
+  name: string;
+  code: string;
+  repo: string;
+  platform: AppPlatform;
+  version: string | null;
+  depth: number;
+  transitive: boolean;
+  satisfied: boolean;
+  reason: string | null;
+  pipeline: {
+    id: string;
+    status: string;
+    statusLabel: string;
+    taskId: string;
+    taskTitle: string;
+    scope: "task" | "other";
+  } | null;
+}
+
+export interface PipelineDependencyCheck {
+  stage: DependencyStage;
+  appId: string;
+  taskId: string;
+  satisfied: boolean;
+  checked: PipelineDependencyItem[];
+  missing: PipelineDependencyItem[];
 }
 
 export interface ArtifactInfo {

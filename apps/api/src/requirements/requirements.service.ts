@@ -30,7 +30,9 @@ const REQUIREMENT_INCLUDE = {
     where: { deletedAt: null },
     include: {
       owner: { select: PERSON_SELECT },
-      pipelines: { include: { merges: true } }
+      pipelines: {
+        include: { merges: true, app: { select: { isComponent: true } } }
+      }
     },
     orderBy: { createdAt: "asc" }
   }
@@ -314,21 +316,27 @@ export class RequirementsService {
       taskCount: requirement.tasks.length,
       status: summary.status,
       statusLabel: summary.statusLabel,
-      tasks: requirement.tasks.map((task) => ({
-        id: task.id,
-        reqId: task.reqId,
-        title: task.title,
-        owner: task.owner,
-        priority: task.priority,
-        status: task.status,
-        statusLabel: taskStatusLabel(task.status),
-        startAt: task.startAt,
-        dueAt: task.dueAt,
-        estimatedHours: task.estimatedHours,
-        overdueType: taskOverdueType(task),
-        pipelineCount: task.pipelines.length,
-        progress: averageProgress(task.pipelines)
-      }))
+      tasks: requirement.tasks.map((task) => {
+        const pipelines = task.pipelines.filter(
+          (pipeline) => !pipeline.app.isComponent
+        );
+
+        return {
+          id: task.id,
+          reqId: task.reqId,
+          title: task.title,
+          owner: task.owner,
+          priority: task.priority,
+          status: task.status,
+          statusLabel: taskStatusLabel(task.status),
+          startAt: task.startAt,
+          dueAt: task.dueAt,
+          estimatedHours: task.estimatedHours,
+          overdueType: taskOverdueType(task),
+          pipelineCount: pipelines.length,
+          progress: averageProgress(pipelines)
+        };
+      })
     };
   }
 }

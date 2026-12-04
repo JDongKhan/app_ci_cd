@@ -7,6 +7,7 @@ import { deleteTask, getTask, listTaskCommits } from "@/api/tasks";
 import {
   advanceTaskStatus,
   deletePipeline,
+  fetchPipelineDependencies,
   mergePipeline,
   resolvePipeline,
   testReject,
@@ -27,7 +28,13 @@ import PipelineFormDialog from "@/components/pipelines/PipelineFormDialog.vue";
 import BuildLogDialog from "@/components/builds/BuildLogDialog.vue";
 import CommitDiffDialog from "@/components/tasks/CommitDiffDialog.vue";
 import CommitListDialog from "@/components/tasks/CommitListDialog.vue";
-import type { BuildRecord, Pipeline, TaskCommit, TaskDetail } from "@/types";
+import type {
+  BuildRecord,
+  Pipeline,
+  PipelineDependencyCheck,
+  TaskCommit,
+  TaskDetail
+} from "@/types";
 
 const props = defineProps<{
   taskId?: string;
@@ -59,6 +66,8 @@ const buildForm = reactive({
   buildNumber: 1,
   channel: ""
 });
+const buildDependencies = ref<PipelineDependencyCheck | null>(null);
+const dependenciesLoading = ref(false);
 const pipelineCommits = ref<Record<string, TaskCommit[]>>({});
 const commitListVisible = ref(false);
 const commitListPipeline = ref<Pipeline | null>(null);
@@ -423,6 +432,24 @@ const buildChannelOptions = computed(() =>
   buildTarget.value ? parseChannels(buildTarget.value.app.channels) : []
 );
 
+const appPipelines = computed(
+  () => task.value?.pipelines.filter((pipeline) => !pipeline.app.isComponent) ?? []
+);
+const componentPipelines = computed(
+  () => task.value?.pipelines.filter((pipeline) => pipeline.app.isComponent) ?? []
+);
+const orderedPipelines = computed(() => [
+  ...appPipelines.value,
+  ...componentPipelines.value
+]);
+
+// 依赖未就绪或仍在加载时禁止提交打包
+const buildDependenciesBlocked = computed(
+  () =>
+    dependenciesLoading.value ||
+    (buildDependencies.value ? !buildDependencies.value.satisfied : false)
+);
+
 const buildDialogTitle = computed(() => {
   if (!buildTarget.value) return "打包参数";
   const stage = buildStageFor(buildTarget.value);
@@ -439,7 +466,26 @@ function openBuildDialog(pipeline: Pipeline) {
   buildForm.buildNumber = (last?.buildNumber ?? 0) + 1;
   buildForm.channel =
     last?.channel && channels.includes(last.channel) ? last.channel : channels[0] ?? "";
+
+  buildDependencies.value = null;
+  const stage = buildStageFor(pipeline);
+  if (stage) {
+    void loadBuildDependencies(pipeline.id, stage);
+  }
+
   buildDialogVisible.value = true;
+}
+
+async function loadBuildDependencies(pipelineId: string, stage: string) {
+  dependenciesLoading.value = true;
+  try {
+    buildDependencies.value = await fetchPipelineDependencies(pipelineId, stage);
+  } catch (error) {
+    buildDependencies.value = null;
+    ElMessage.error(getErrorMessage(error, "加载依赖组件状态失败"));
+  } finally {
+    dependenciesLoading.value = false;
+  }
 }
 
 function submitBuildDialog() {
@@ -457,6 +503,13 @@ function submitBuildDialog() {
 
   if (buildChannelOptions.value.length && !buildForm.channel) {
     ElMessage.warning("请选择渠道");
+    return;
+  }
+
+  if (buildDependenciesBlocked.value) {
+    ElMessage.warning(
+      dependenciesLoading.value ? "正在检查依赖组件状态" : "依赖组件未就绪，暂不能打包"
+    );
     return;
   }
 
@@ -730,7 +783,8 @@ onBeforeUnmount(() => {
           <el-tab-pane label="CI 流水" name="pipelines">
             <div class="pipeline-head">
               <span class="muted-text">
-                共 {{ task.pipelines.length }} 条流水 · 合并 / 打包 / 验证都在这里操作
+                共 {{ task.pipelines.length }} 条流水（应用 {{ appPipelines.length }} · 组件
+                {{ componentPipelines.length }}） · 合并 / 打包 / 验证都在这里操作
               </span>
               <el-button
                 v-permission:disable="'pipe_create'"
@@ -743,21 +797,33 @@ onBeforeUnmount(() => {
               </el-button>
             </div>
 
-            <div v-if="task.pipelines.length" class="pipe-list">
-              <article v-for="pipeline in task.pipelines" :key="pipeline.id" class="pipe-card">
-                <div class="pipe-top">
-                  <div>
-                    <div class="pipe-name">
-                      {{ pipeline.name }}
-                      <span class="platform-tag">{{ pipeline.app.platform.toUpperCase() }}</span>
-                      <span class="artifact-tag">{{ pipeline.app.artifactType }}</span>
-                    </div>
-                    <div class="pipe-repo">{{ pipeline.app.repo }}</div>
-                  </div>
-                  <span class="pipe-status" :class="pipelineStatusClass(pipeline.status)">
-                    {{ pipeline.statusLabel }}
+            <div v-if="orderedPipelines.length" class="pipe-list">
+              <template v-for="(pipeline, index) in orderedPipelines" :key="pipeline.id">
+                <div
+                  v-if="componentPipelines.length && index === appPipelines.length"
+                  class="pipe-section-head"
+                >
+                  <span>组件流水</span>
+                  <span class="pipe-section-note">
+                    组件流水同样走合并 / 打包 / 验证，供依赖它的应用检查
                   </span>
                 </div>
+
+                <article class="pipe-card">
+                  <div class="pipe-top">
+                    <div>
+                      <div class="pipe-name">
+                        {{ pipeline.name }}
+                        <span class="platform-tag">{{ pipeline.app.platform.toUpperCase() }}</span>
+                        <span class="artifact-tag">{{ pipeline.app.artifactType }}</span>
+                        <span v-if="pipeline.app.isComponent" class="component-tag">组件</span>
+                      </div>
+                      <div class="pipe-repo">{{ pipeline.app.repo }}</div>
+                    </div>
+                    <span class="pipe-status" :class="pipelineStatusClass(pipeline.status)">
+                      {{ pipeline.statusLabel }}
+                    </span>
+                  </div>
 
                 <div class="pipe-branch">
                   <span class="branch-key">分支</span>
@@ -989,7 +1055,8 @@ onBeforeUnmount(() => {
                   </div>
                   <div v-else class="pipe-commit-empty">暂无提交记录</div>
                 </div>
-              </article>
+                </article>
+              </template>
             </div>
 
             <div v-else class="tab-empty">
@@ -1101,6 +1168,55 @@ onBeforeUnmount(() => {
         append-to-body
         destroy-on-close
       >
+        <div v-loading="dependenciesLoading" class="dependency-panel">
+          <div class="dependency-head">
+            <span>依赖组件</span>
+            <span
+              v-if="buildDependencies"
+              class="dependency-summary"
+              :class="buildDependencies.satisfied ? 'ok' : 'bad'"
+            >
+              {{
+                buildDependencies.satisfied
+                  ? "全部就绪"
+                  : `${buildDependencies.missing.length} 项未就绪`
+              }}
+            </span>
+          </div>
+          <p
+            v-if="buildDependencies && !buildDependencies.checked.length"
+            class="dependency-empty"
+          >
+            该应用没有依赖组件，可直接打包。
+          </p>
+          <div v-else-if="buildDependencies" class="dependency-list">
+            <div
+              v-for="item in buildDependencies.checked"
+              :key="item.appId"
+              class="dependency-row"
+              :class="{ bad: !item.satisfied }"
+            >
+              <div class="dependency-main">
+                <b>{{ item.name }}</b>
+                <span v-if="item.version" class="dependency-version">{{ item.version }}</span>
+                <span v-if="item.transitive" class="dependency-tag">间接依赖</span>
+              </div>
+              <div class="dependency-meta">
+                <template v-if="item.pipeline">
+                  {{ item.pipeline.statusLabel }} ·
+                  {{
+                    item.pipeline.scope === "task" ? "本任务" : item.pipeline.taskTitle
+                  }}
+                </template>
+                <template v-else>未创建流水</template>
+              </div>
+              <span class="dependency-state" :class="item.satisfied ? 'ok' : 'bad'">
+                {{ item.satisfied ? "就绪" : "未就绪" }}
+              </span>
+            </div>
+          </div>
+        </div>
+
         <el-form label-position="top">
           <el-form-item label="版本号" required>
             <el-input v-model="buildForm.versionName" placeholder="例如 3.2.0" />
@@ -1141,6 +1257,7 @@ onBeforeUnmount(() => {
           <el-button
             type="primary"
             :loading="buildingPipelineId === buildTarget?.id"
+            :disabled="buildDependenciesBlocked"
             @click="submitBuildDialog"
           >
             开始打包
@@ -1405,6 +1522,31 @@ onBeforeUnmount(() => {
   color: #1d4ed8;
 }
 
+.component-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f0fdf4;
+  color: #15803d;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.pipe-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.pipe-section-note {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
 .pipe-repo {
   margin-top: 2px;
   color: var(--muted);
@@ -1559,6 +1701,95 @@ onBeforeUnmount(() => {
 
 .build-failed-hint {
   color: #b91c1c;
+}
+
+.dependency-panel {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fafc;
+  min-height: 44px;
+}
+
+.dependency-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.dependency-summary.ok,
+.dependency-state.ok {
+  color: #15803d;
+}
+
+.dependency-summary.bad,
+.dependency-state.bad {
+  color: #b91c1c;
+}
+
+.dependency-empty {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.dependency-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.dependency-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 11.5px;
+}
+
+.dependency-row.bad {
+  background: #fff5f5;
+}
+
+.dependency-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dependency-version {
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+}
+
+.dependency-tag {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #eef3ff;
+  color: #1d4ed8;
+  font-size: 10px;
+}
+
+.dependency-meta {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.dependency-state {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .merge-list {

@@ -28,7 +28,7 @@ const TASK_DETAIL_INCLUDE = {
     select: { id: true, code: true, title: true }
   },
   pipelines: {
-    include: { merges: true },
+    include: { merges: true, app: { select: { isComponent: true } } },
     orderBy: { createdAt: "asc" }
   }
 } as const;
@@ -78,7 +78,7 @@ export class TasksService {
       include: {
         owner: { select: PERSON_SELECT },
         requirement: { select: { id: true, code: true, title: true } },
-        pipelines: { include: { merges: true } }
+        pipelines: { include: { merges: true, app: { select: { isComponent: true } } } }
       },
       orderBy: { createdAt: "asc" }
     });
@@ -105,7 +105,7 @@ export class TasksService {
       include: {
         owner: { select: PERSON_SELECT },
         requirement: { select: { id: true, code: true, title: true } },
-        pipelines: { include: { merges: true } }
+        pipelines: { include: { merges: true, app: { select: { isComponent: true } } } }
       },
       orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }]
     });
@@ -119,7 +119,7 @@ export class TasksService {
       include: {
         owner: { select: PERSON_SELECT },
         requirement: { select: { id: true, code: true, title: true } },
-        pipelines: { include: { merges: true } }
+        pipelines: { include: { merges: true, app: { select: { isComponent: true } } } }
       },
       orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }]
     });
@@ -387,8 +387,9 @@ export class TasksService {
   private async assertStatusGate(taskId: string, from: string, to: string) {
     if (to === "dev") return;
 
+    // 状态门禁只统计应用流水，组件流水单独推进
     const pipelines = await this.prisma.pipeline.findMany({
-      where: { taskId },
+      where: { taskId, app: { isComponent: false } },
       select: { status: true }
     });
 
@@ -437,6 +438,7 @@ export class TasksService {
   private async sanitizeDetail(task: TaskWithRelations) {
     const overdueType = taskOverdueType(task);
     const pipelines = await this.pipelinesService.listByTask(task.id);
+    const appPipelines = pipelines.filter((pipeline) => !pipeline.app.isComponent);
 
     return {
       ...this.sanitizeSummary(task),
@@ -448,7 +450,8 @@ export class TasksService {
       finishedAt: task.finishedAt,
       createdAt: task.createdAt,
       updatedAt: task.updatedAt,
-      pipelineCount: pipelines.length,
+      pipelineCount: appPipelines.length,
+      componentPipelineCount: pipelines.length - appPipelines.length,
       pipelines
     };
   }
@@ -470,9 +473,14 @@ export class TasksService {
     dueAt: Date;
     estimatedHours?: number | null;
     requirement?: { id: string; code: string; title: string };
-    pipelines?: { merges: { stage: string; invalidatedAt: Date | null }[] }[];
+    pipelines?: {
+      merges: { stage: string; invalidatedAt: Date | null }[];
+      app: { isComponent: boolean };
+    }[];
   }) {
-    const pipelines = task.pipelines ?? [];
+    const pipelines = (task.pipelines ?? []).filter(
+      (pipeline) => !pipeline.app.isComponent
+    );
 
     return {
       id: task.id,

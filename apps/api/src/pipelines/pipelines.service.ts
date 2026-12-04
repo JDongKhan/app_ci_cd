@@ -10,6 +10,7 @@ import {
 } from "../common/pipeline-status";
 import { PrismaService } from "../prisma/prisma.service";
 import { BuildsService } from "../builds/builds.service";
+import { DependenciesService } from "../dependencies/dependencies.service";
 import { ACTION_ROLES } from "../common/action-permissions";
 import { GitService } from "../common/git.service";
 import { CreatePipelineDto } from "./dto/pipeline.dto";
@@ -44,6 +45,7 @@ type PipelineWithRelations = {
     artifactType: string;
     repo: string;
     channels: string | null;
+    isComponent: boolean;
     branchesJson: string;
   };
   merges: {
@@ -98,6 +100,7 @@ export class PipelinesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly buildsService: BuildsService,
+    private readonly dependenciesService: DependenciesService,
     private readonly gitService: GitService
   ) {}
 
@@ -133,10 +136,6 @@ export class PipelinesService {
     const app = await this.prisma.app.findUnique({ where: { id: dto.appId } });
     if (!app) {
       throw new BadRequestException("应用不存在");
-    }
-
-    if (app.isComponent) {
-      throw new BadRequestException("组件应用不能建 CI 流水");
     }
 
     const branch = dto.branch.trim();
@@ -707,6 +706,24 @@ export class PipelinesService {
     return this.serialize(pipeline, latest.get(pipeline.id) ?? null);
   }
 
+  async dependencies(id: string, stage?: string) {
+    const pipeline = await this.prisma.pipeline.findUnique({ where: { id } });
+    if (!pipeline) {
+      throw new NotFoundException("流水不存在");
+    }
+
+    const target = stage?.trim() || pipelineBuildStage(pipeline.status);
+    if (!target) {
+      throw new BadRequestException("当前流水状态不能打包");
+    }
+
+    return this.dependenciesService.check(
+      pipeline.appId,
+      pipeline.taskId,
+      this.dependenciesService.normalizeStage(target)
+    );
+  }
+
   private async latestBuildsFor(
     pipelines: { id: string; status: string }[]
   ): Promise<Map<string, PipelineLatestBuild>> {
@@ -788,6 +805,7 @@ export class PipelinesService {
         artifactType: pipeline.app.artifactType,
         repo: pipeline.app.repo,
         channels: pipeline.app.channels,
+        isComponent: pipeline.app.isComponent,
         branches: this.parseBranches(pipeline.app.branchesJson)
       },
       rework: pipeline.reworkFrom

@@ -20,13 +20,16 @@ const selectedAppId = ref("");
 const loading = ref(false);
 
 const addVisible = ref(false);
-const addAppId = ref("");
 const addExisting = ref<Set<string>>(new Set());
-const pickedIds = ref<string[]>([]);
+const addComponentId = ref("");
+const dependencyIds = ref<string[]>([]);
+const dependencyExisting = ref<Set<string>>(new Set());
+const addLoading = ref(false);
 const submitting = ref(false);
 
 const apiVisible = ref(false);
 
+// 顶部只选择应用，组件仅作为应用下的依赖项展示
 const hostApps = computed(() => apps.value.filter((app) => !app.isComponent));
 const componentApps = computed(() => apps.value.filter((app) => app.isComponent));
 const selectedApp = computed(
@@ -34,8 +37,18 @@ const selectedApp = computed(
 );
 const canEdit = computed(() => auth.hasPermission("component_edit"));
 
-const availableComponents = computed(() =>
-  componentApps.value.filter((app) => !addExisting.value.has(app.id))
+// 可加入当前应用组件列表的组件（排除自身和已关联的）
+const componentOptions = computed(() =>
+  componentApps.value.filter(
+    (app) => app.id !== selectedAppId.value && !addExisting.value.has(app.id)
+  )
+);
+
+// 所选组件可勾选的依赖（排除宿主和自身；已有依赖会显示为已勾选且不可修改）
+const dependencyOptions = computed(() =>
+  componentApps.value.filter(
+    (app) => app.id !== selectedAppId.value && app.id !== addComponentId.value
+  )
 );
 
 const apiSample = computed(() =>
@@ -122,45 +135,91 @@ async function loadComponents() {
   }
 }
 
-async function loadAddExisting() {
+async function loadHostExisting() {
   addExisting.value = new Set();
-  pickedIds.value = [];
-  if (!addAppId.value) return;
+  if (!selectedAppId.value) return;
 
+  addLoading.value = true;
   try {
-    const rows = await listAppComponents(addAppId.value);
+    const rows = await listAppComponents(selectedAppId.value);
     addExisting.value = new Set(rows.map((row) => row.component.id));
   } catch {
     addExisting.value = new Set();
+  } finally {
+    addLoading.value = false;
+  }
+}
+
+async function onAddComponentChange() {
+  dependencyIds.value = [];
+  dependencyExisting.value = new Set();
+  if (!addComponentId.value) return;
+
+  addLoading.value = true;
+  try {
+    const rows = await listAppComponents(addComponentId.value);
+    const existing = new Set(rows.map((row) => row.component.id));
+    dependencyExisting.value = existing;
+    // 已有依赖默认勾选并禁用，便于看到当前依赖状态
+    dependencyIds.value = Array.from(existing);
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "加载组件依赖失败"));
+  } finally {
+    addLoading.value = false;
   }
 }
 
 function openAdd() {
-  addAppId.value = selectedAppId.value || hostApps.value[0]?.id || "";
-  pickedIds.value = [];
+  if (!selectedAppId.value) {
+    ElMessage.warning("请先在顶部选择应用");
+    return;
+  }
+
+  addComponentId.value = "";
+  dependencyIds.value = [];
+  dependencyExisting.value = new Set();
   addVisible.value = true;
-  void loadAddExisting();
+  void loadHostExisting();
 }
 
 async function submitAdd() {
-  if (!addAppId.value) {
-    ElMessage.warning("请选择应用");
+  if (!selectedAppId.value) {
+    ElMessage.warning("请先在顶部选择应用");
     return;
   }
-  if (!pickedIds.value.length) {
-    ElMessage.warning("请至少选择一个组件");
+  if (!addComponentId.value) {
+    ElMessage.warning("请选择要添加的组件");
     return;
   }
 
   submitting.value = true;
+  let added = false;
   try {
-    await addAppComponents(addAppId.value, pickedIds.value);
+    // 先把组件加入当前应用的组件列表
+    await addAppComponents(selectedAppId.value, [addComponentId.value]);
+    added = true;
+
+    // 只提交新增的依赖，已有依赖不重复写入
+    const deps = dependencyIds.value.filter(
+      (id) => id !== addComponentId.value && !dependencyExisting.value.has(id)
+    );
+    if (deps.length) {
+      await addAppComponents(addComponentId.value, deps);
+    }
+
     ElMessage.success("组件已添加");
     addVisible.value = false;
-    selectedAppId.value = addAppId.value;
     await loadComponents();
   } catch (error) {
-    ElMessage.error(getErrorMessage(error, "添加组件失败"));
+    if (added) {
+      ElMessage.warning(
+        `组件已添加，但依赖保存失败：${getErrorMessage(error, "请稍后重试")}`
+      );
+      addVisible.value = false;
+      await loadComponents();
+    } else {
+      ElMessage.error(getErrorMessage(error, "添加组件失败"));
+    }
   } finally {
     submitting.value = false;
   }
@@ -199,7 +258,7 @@ onMounted(loadApps);
       <div>
         <h1>组件管理</h1>
         <p class="sub">
-          按应用维护组件列表；在「应用配置」勾选「组件」的应用只作为依赖，不产出安装包。
+          顶部选择应用后，新增组件时选择要加入的组件，并可勾选它依赖的其他组件。组件不产出安装包，但可以建流水，应用打包时会检查依赖组件的流水状态。
         </p>
       </div>
       <div class="head-actions">
@@ -257,51 +316,81 @@ onMounted(loadApps);
       </el-table>
       <div v-else class="empty-state">
         <div class="empty-title">该应用还没有组件</div>
-        <p>点右上角「新增组件」，先选应用，再勾选组件应用。</p>
+        <p>点右上角「新增组件」，选择要加入的组件，并按需勾选它依赖的其他组件。</p>
       </div>
     </section>
 
-    <el-dialog v-model="addVisible" title="新增组件" width="540px" destroy-on-close>
-      <el-form label-position="top">
-        <el-form-item label="应用">
+    <el-dialog v-model="addVisible" title="新增组件" width="560px" destroy-on-close>
+      <p class="dialog-hint">
+        将组件加入「{{ selectedApp?.name || "当前应用" }}」的组件列表；选择组件后，可以继续勾选它依赖的组件。
+      </p>
+      <el-form v-loading="addLoading" label-position="top">
+        <el-form-item label="组件" required>
           <el-select
-            v-model="addAppId"
+            v-model="addComponentId"
             class="full-width"
-            placeholder="选择应用"
-            @change="loadAddExisting"
+            placeholder="选择要添加的组件"
+            filterable
+            @change="onAddComponentChange"
           >
             <el-option
-              v-for="app in hostApps"
+              v-for="app in componentOptions"
               :key="app.id"
               :label="`${app.name} · ${app.code}`"
               :value="app.id"
             />
           </el-select>
-          <span class="field-hint">只列出未勾选「组件」的应用。</span>
+          <span v-if="componentOptions.length" class="dialog-hint">
+            组件也可以继续依赖其他组件；不能依赖自身，也不能形成循环依赖。
+          </span>
+          <span v-else class="dialog-hint">
+            没有可添加的组件应用，请先在「应用配置」勾选「组件」。
+          </span>
         </el-form-item>
 
-        <el-form-item label="组件列表">
-          <div v-if="availableComponents.length" class="comp-pool">
+        <el-form-item label="依赖组件（可选）">
+          <div v-if="addComponentId && dependencyOptions.length" class="comp-pool">
             <label
-              v-for="app in availableComponents"
+              v-for="app in dependencyOptions"
               :key="app.id"
               class="comp-option"
             >
-              <el-checkbox v-model="pickedIds" :value="app.id">
+              <el-checkbox
+                v-model="dependencyIds"
+                :value="app.id"
+                :disabled="dependencyExisting.has(app.id)"
+              >
                 <b>{{ app.name }}</b>
                 <span class="comp-option-meta">{{ app.code }}</span>
+                <span v-if="dependencyExisting.has(app.id)" class="comp-option-meta">
+                  已依赖
+                </span>
               </el-checkbox>
             </label>
           </div>
-          <span v-else class="muted-text">
-            没有可添加的组件应用，请先在「应用配置」勾选「组件」。
+          <span v-else class="dialog-hint">
+            {{
+              addComponentId
+                ? "没有其他可依赖的组件。"
+                : "先选择组件，再按需勾选它依赖的组件。"
+            }}
+          </span>
+          <span v-if="addComponentId && dependencyExisting.size" class="dialog-hint">
+            已依赖的组件不可在这里取消；如需移除，请在顶部把它切换为宿主后操作。
           </span>
         </el-form-item>
       </el-form>
 
       <template #footer>
         <el-button @click="addVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitAdd">保存</el-button>
+        <el-button
+          type="primary"
+          :loading="submitting"
+          :disabled="addLoading"
+          @click="submitAdd"
+        >
+          保存
+        </el-button>
       </template>
     </el-dialog>
 

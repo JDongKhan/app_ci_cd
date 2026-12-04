@@ -13,6 +13,7 @@ import fg from "fast-glob";
 import { Prisma } from "@prisma/client";
 import { AuthUser } from "../common/auth-user.interface";
 import { GitService } from "../common/git.service";
+import { DependenciesService } from "../dependencies/dependencies.service";
 import { pipelineBuildStage } from "../common/pipeline-status";
 import { projectRoot, storageRoot, workspaceRoot } from "../common/storage";
 import { PrismaService } from "../prisma/prisma.service";
@@ -114,7 +115,8 @@ export class BuildsService implements OnModuleInit {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly gitService: GitService
+    private readonly gitService: GitService,
+    private readonly dependenciesService: DependenciesService
   ) {}
 
   async onModuleInit() {
@@ -164,6 +166,21 @@ export class BuildsService implements OnModuleInit {
 
     if (running) {
       throw new BadRequestException("该流水正在打包，请等待完成");
+    }
+
+    const dependencies = await this.dependenciesService.check(
+      pipeline.appId,
+      pipeline.taskId,
+      stage
+    );
+
+    if (!dependencies.satisfied) {
+      throw new BadRequestException(
+        `依赖组件未就绪：${dependencies.missing
+          .map((item) => item.reason)
+          .filter(Boolean)
+          .join("；")}`
+      );
     }
 
     const latestMerge = await this.prisma.pipelineMerge.findFirst({

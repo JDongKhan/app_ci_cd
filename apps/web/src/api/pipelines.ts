@@ -1,5 +1,10 @@
 import { http } from "./http";
-import type { Pipeline, PipelinePayload, TaskDetail } from "@/types";
+import type {
+  Pipeline,
+  PipelineDependencyCheck,
+  PipelinePayload,
+  TaskDetail
+} from "@/types";
 
 export async function createPipeline(
   taskId: string,
@@ -11,6 +16,17 @@ export async function createPipeline(
 
 export async function deletePipeline(id: string): Promise<void> {
   await http.delete(`/pipelines/${id}`);
+}
+
+export async function fetchPipelineDependencies(
+  id: string,
+  stage?: string
+): Promise<PipelineDependencyCheck> {
+  const { data } = await http.get<PipelineDependencyCheck>(
+    `/pipelines/${id}/dependencies`,
+    { params: stage ? { stage } : undefined }
+  );
+  return data;
 }
 
 export async function mergePipeline(

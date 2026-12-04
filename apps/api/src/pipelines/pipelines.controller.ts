@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../common/current-user.decorator";
 import { AuthUser } from "../common/auth-user.interface";
@@ -31,6 +31,11 @@ export class PipelinesController {
   @Get("pipelines/:id")
   detail(@Param("id") id: string) {
     return this.pipelinesService.detail(id);
+  }
+
+  @Get("pipelines/:id/dependencies")
+  dependencies(@Param("id") id: string, @Query("stage") stage?: string) {
+    return this.pipelinesService.dependencies(id, stage);
   }
 
   @Delete("pipelines/:id")

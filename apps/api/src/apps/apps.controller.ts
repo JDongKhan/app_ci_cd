@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Param, Post, Put, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { AdminGuard } from "../common/admin.guard";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { RequirePermissions } from "../common/permissions.decorator";
+import { PermissionsGuard } from "../common/permissions.guard";
 import { AppsService } from "./apps.service";
 import { CreateAppDto, UpdateAppDto } from "./dto/app.dto";
 
@@ -24,13 +25,15 @@ export class AppsController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("app_edit")
   create(@Body() dto: CreateAppDto) {
     return this.appsService.create(dto);
   }
 
   @Put(":id")
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("app_edit")
   update(@Param("id") id: string, @Body() dto: UpdateAppDto) {
     return this.appsService.update(id, dto);
   }
