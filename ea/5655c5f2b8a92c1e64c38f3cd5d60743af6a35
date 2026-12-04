@@ -1,0 +1,14 @@
+apps/web/src/components/components/ComponentDependencyGraph.vue
+  h_7886559d21515a 2,39-41,44-49,158,169-177,320-355,360-364,385-398,400-408,425-428,619-650,653-655,657-658,870,879-942
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "ea5655c5f2b8a92c1e64c38f3cd5d60743af6a35",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
