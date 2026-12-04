@@ -1,0 +1,40 @@
+apps/api/src/apps/apps.controller.ts
+  h_7886559d21515a 1,40-46
+apps/api/src/apps/apps.service.ts
+  h_7886559d21515a 1,90-116
+apps/api/src/apps/components.controller.ts
+  h_7886559d21515a 18,49-54,65-74
+apps/api/src/apps/components.service.ts
+  h_7886559d21515a 12,39-106,177-179,200-313,380-383,398-403,406-407,434-435
+apps/api/src/apps/dto/component.dto.ts
+  h_7886559d21515a 4,17-28
+apps/api/src/dependencies/dependencies.service.ts
+  h_7886559d21515a 87,133,147,155-182,195
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 163,787-795
+apps/web/src/api/apps.ts
+  h_7886559d21515a 23-26
+apps/web/src/api/components.ts
+  h_7886559d21515a 2-6,15-23,35-46
+apps/web/src/components/pipelines/PipelineFormDialog.vue
+  h_7886559d21515a 46,193,222-226
+apps/web/src/types.ts
+  h_7886559d21515a 137-159,435
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 3,5,195-214,295-300
+apps/web/src/views/ComponentsView.vue
+  h_7886559d21515a 7-8,14-20,28-30,64-202,287-318,382-387,391,393-394,414,422-430,468,471-565,567-573,692-781
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 818-820,1192-1196,1224-1229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "0bafb322ea6e71df028eb6452c7466af814d4e80",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
