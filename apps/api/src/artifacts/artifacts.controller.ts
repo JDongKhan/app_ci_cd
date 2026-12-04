@@ -58,6 +58,33 @@ export class ArtifactsController {
     });
   }
 
+  @Get("page")
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("artifacts")
+  page(
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string,
+    @Query("status") status?: string,
+    @Query("appId") appId?: string,
+    @Query("triggeredBy") triggeredBy?: string,
+    @Query("start") start?: string,
+    @Query("end") end?: string
+  ) {
+    const size = Math.min(Math.max(Number(pageSize) || 10, 1), 100);
+    return this.buildsService.listAllPage(
+      {
+        status: status || undefined,
+        appId: appId || undefined,
+        triggeredBy: triggeredBy || undefined,
+        start: parseDay(start),
+        end: parseDay(end, true)
+      },
+      Math.max(Number(page) || 1, 1),
+      size
+    );
+  }
+
   @Get("triggerers")
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, PermissionsGuard)

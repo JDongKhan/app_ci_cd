@@ -1,5 +1,6 @@
 import { http } from "./http";
 import type {
+  Paginated,
   Requirement,
   RequirementComment,
   RequirementOwnerOptions,
@@ -18,6 +19,20 @@ export interface RequirementQuery {
 
 export async function listRequirements(query: RequirementQuery = {}): Promise<Requirement[]> {
   const { data } = await http.get<Requirement[]>("/requirements", { params: query });
+  return data;
+}
+
+export interface RequirementPageQuery extends RequirementQuery {
+  page: number;
+  pageSize: number;
+}
+
+export async function listRequirementsPage(
+  query: RequirementPageQuery
+): Promise<Paginated<Requirement>> {
+  const { data } = await http.get<Paginated<Requirement>>("/requirements/page", {
+    params: query
+  });
   return data;
 }
 

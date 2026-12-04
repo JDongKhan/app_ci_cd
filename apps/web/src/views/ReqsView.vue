@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
-import { getOwnerOptions, listRequirements } from "@/api/requirements";
+import { getOwnerOptions, listRequirementsPage } from "@/api/requirements";
 import { getErrorMessage } from "@/api/http";
 import RequirementFormDialog from "@/components/requirements/RequirementFormDialog.vue";
 import RequirementDrawer from "@/components/requirements/RequirementDrawer.vue";
@@ -23,6 +23,9 @@ const filters = reactive({
 const requirements = ref<Requirement[]>([]);
 const ownerOptions = ref<RequirementOwnerOptions>({ dev: [], qa: [], pm: [] });
 const loading = ref(false);
+const page = ref(1);
+const pageSize = ref(10);
+const total = ref(0);
 const dialogVisible = ref(false);
 const drawerVisible = ref(false);
 const selectedRequirementId = ref("");
@@ -44,18 +47,42 @@ const STATUS_CLASS: Record<string, string> = {
 async function load() {
   loading.value = true;
   try {
-    requirements.value = await listRequirements({
+    const result = await listRequirementsPage({
       keyword: filters.keyword.trim() || undefined,
       priority: filters.priority || undefined,
       ownerId: filters.ownerId || undefined,
       dueStart: filters.range?.[0] || undefined,
-      dueEnd: filters.range?.[1] || undefined
+      dueEnd: filters.range?.[1] || undefined,
+      page: page.value,
+      pageSize: pageSize.value
     });
+    requirements.value = result.items;
+    total.value = result.total;
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载需求列表失败"));
   } finally {
     loading.value = false;
   }
+}
+
+function search() {
+  page.value = 1;
+  load();
+}
+
+function onPageChange(next: number) {
+  page.value = next;
+  load();
+}
+
+function onSizeChange(size: number) {
+  pageSize.value = size;
+  page.value = 1;
+  load();
+}
+
+function qaTesters(requirement: Requirement): Person[] {
+  return requirement.qaMembers.filter((member) => member.id !== requirement.qaOwner.id);
 }
 
 async function loadOwnerOptions() {
@@ -71,6 +98,7 @@ function resetFilters() {
   filters.priority = "";
   filters.ownerId = "";
   filters.range = [];
+  page.value = 1;
   load();
 }
 
@@ -79,16 +107,13 @@ function openDetail(requirement: Requirement) {
   drawerVisible.value = true;
 }
 
-function peopleText(people: Person[]): string {
-  return people.map((person) => person.name).join("、");
-}
-
 function dueText(requirement: Requirement): string {
   if (!requirement.dueAt) return "—";
   return new Date(requirement.dueAt).toLocaleDateString("zh-CN");
 }
 
 function onSaved() {
+  page.value = 1;
   load();
 }
 
@@ -179,48 +204,81 @@ onMounted(() => {
         end-placeholder="期望结束"
       />
 
-      <el-button type="primary" :icon="Search" @click="load">查询</el-button>
+      <el-button type="primary" :icon="Search" @click="search">查询</el-button>
       <el-button @click="resetFilters">重置</el-button>
-      <span class="muted-text">{{ requirements.length }} 条需求</span>
+      <span class="muted-text">共 {{ total }} 条需求</span>
     </section>
 
-    <section v-loading="loading" class="req-section">
-      <div v-if="requirements.length" class="req-grid">
-        <article
-          v-for="requirement in requirements"
-          :key="requirement.id"
-          class="req-card"
-          @click="openDetail(requirement)"
-        >
-          <div class="req-top">
-            <span class="req-code">{{ requirement.code }}</span>
-            <span class="pri" :class="PRIORITY_META[requirement.priority].cls">
-              {{ PRIORITY_META[requirement.priority].label }}
+    <section
+      v-loading="loading"
+      class="req-section"
+      :class="{ 'table-card': total > 0 }"
+    >
+      <el-table
+        v-if="total"
+        :data="requirements"
+        class="req-table"
+        @row-click="openDetail"
+      >
+        <el-table-column label="需求" min-width="280">
+          <template #default="{ row }">
+            <div class="req-main">
+              <span class="req-code">{{ row.code }}</span>
+              <b class="req-title">{{ row.title }}</b>
+            </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="优先级" width="105">
+          <template #default="{ row }">
+            <span class="pri" :class="PRIORITY_META[row.priority as RequirementPriority].cls">
+              {{ PRIORITY_META[row.priority as RequirementPriority].label }}
             </span>
-          </div>
+          </template>
+        </el-table-column>
 
-          <h3 class="req-title">{{ requirement.title }}</h3>
-          <p class="req-desc">{{ requirement.description || "暂无描述" }}</p>
+        <el-table-column label="开发" min-width="120">
+          <template #default="{ row }">
+            <div class="req-person">{{ row.devOwner.name }}</div>
+            <small class="req-team">{{ row.devOwner.team || "—" }}</small>
+          </template>
+        </el-table-column>
 
-          <div class="req-people">
-            <span>开发 <b>{{ requirement.devOwner.name }}</b></span>
-            <span>测试 <b>{{ requirement.qaOwner.name }}</b></span>
-            <span>产品 <b>{{ requirement.pmOwner.name }}</b></span>
-          </div>
+        <el-table-column label="测试" min-width="160">
+          <template #default="{ row }">
+            <div class="req-person">{{ row.qaOwner.name }}</div>
+            <small v-if="qaTesters(row).length" class="req-team">
+              {{ qaTesters(row).map((person) => person.name).join("、") }}
+            </small>
+          </template>
+        </el-table-column>
 
-          <div v-if="requirement.qaMembers.length" class="req-members">
-            测试人员：{{ peopleText(requirement.qaMembers) }}
-          </div>
+        <el-table-column label="产品" width="110">
+          <template #default="{ row }">{{ row.pmOwner.name }}</template>
+        </el-table-column>
 
-          <div class="req-foot">
-            <span class="pill" :class="STATUS_CLASS[requirement.status] || 'st-soft'">
-              {{ requirement.statusLabel }}
+        <el-table-column label="状态" width="110">
+          <template #default="{ row }">
+            <span class="pill" :class="STATUS_CLASS[row.status] || 'st-soft'">
+              {{ row.statusLabel }}
             </span>
-            <span class="muted-text">任务 {{ requirement.taskCount }}</span>
-            <span class="muted-text due">期望 {{ dueText(requirement) }}</span>
-          </div>
-        </article>
-      </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="任务" width="80">
+          <template #default="{ row }">{{ row.taskCount }}</template>
+        </el-table-column>
+
+        <el-table-column label="期望时间" width="120">
+          <template #default="{ row }">{{ dueText(row) }}</template>
+        </el-table-column>
+
+        <el-table-column label="" width="90" align="right">
+          <template #default="{ row }">
+            <el-button size="small" @click.stop="openDetail(row)">详情</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
 
       <div v-else class="empty-card">
         <div class="empty-title">暂无需求</div>
@@ -233,6 +291,20 @@ onMounted(() => {
         >
           新建需求
         </el-button>
+      </div>
+
+      <div v-if="total" class="table-foot">
+        <span class="muted-text">第 {{ page }} 页 · 每页 {{ pageSize }} 条</span>
+        <el-pagination
+          :current-page="page"
+          :page-size="pageSize"
+          :page-sizes="[10, 20, 50]"
+          :total="total"
+          layout="sizes, prev, pager, next, jumper"
+          background
+          @current-change="onPageChange"
+          @size-change="onSizeChange"
+        />
       </div>
     </section>
 
@@ -250,41 +322,52 @@ onMounted(() => {
   min-height: 160px;
 }
 
-.req-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 14px;
+.req-table {
+  width: 100%;
+  font-size: 12.5px;
 }
 
-.req-card {
+.req-table :deep(.el-table__row) {
+  cursor: pointer;
+}
+
+.req-main {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 17px 18px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
-  cursor: pointer;
-  transition: border-color 0.15s, transform 0.15s;
-}
-
-.req-card:hover {
-  border-color: #bfd3fb;
-  transform: translateY(-1px);
-}
-
-.req-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 3px;
 }
 
 .req-code {
   color: var(--muted);
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 11px;
+}
+
+.req-title {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.req-person {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.req-team {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.table-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--line);
+  background: #ffffff;
 }
 
 .pri {
@@ -307,57 +390,6 @@ onMounted(() => {
 .pri-p2 {
   background: #f1f5f9;
   color: #475569;
-}
-
-.req-title {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
-}
-
-.req-desc {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.6;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.req-people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.req-people b {
-  color: var(--ink-2);
-  font-weight: 500;
-}
-
-.req-members {
-  color: var(--muted);
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.req-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line);
-}
-
-.req-foot .due {
-  margin-left: auto;
 }
 
 .pill {

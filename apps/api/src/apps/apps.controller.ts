@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { RequirePermissions } from "../common/permissions.decorator";
@@ -16,6 +26,13 @@ export class AppsController {
   @UseGuards(JwtAuthGuard)
   list() {
     return this.appsService.list();
+  }
+
+  @Get("page")
+  @UseGuards(JwtAuthGuard)
+  page(@Query("page") page?: string, @Query("pageSize") pageSize?: string) {
+    const size = Math.min(Math.max(Number(pageSize) || 10, 1), 100);
+    return this.appsService.page(Math.max(Number(page) || 1, 1), size);
   }
 
   @Get(":id/branches")

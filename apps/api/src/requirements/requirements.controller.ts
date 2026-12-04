@@ -61,6 +61,31 @@ export class RequirementsController {
     return this.requirementsService.ownerOptions();
   }
 
+  @Get("page")
+  @RequirePermissions("reqs")
+  page(
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string,
+    @Query("keyword") keyword?: string,
+    @Query("priority") priority?: string,
+    @Query("devOwnerId") devOwnerId?: string,
+    @Query("ownerId") ownerId?: string,
+    @Query("dueStart") dueStart?: string,
+    @Query("dueEnd") dueEnd?: string
+  ) {
+    const size = Math.min(Math.max(Number(pageSize) || 10, 1), 100);
+    return this.requirementsService.page({
+      keyword,
+      priority,
+      devOwnerId,
+      ownerId,
+      dueStart: parseDay(dueStart),
+      dueEnd: parseDay(dueEnd, true),
+      page: Math.max(Number(page) || 1, 1),
+      pageSize: size
+    });
+  }
+
   @Get(":id")
   @RequirePermissions("home")
   detail(@Param("id") id: string, @CurrentUser() user: AuthUser) {

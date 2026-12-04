@@ -120,6 +120,42 @@ export class RequirementsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(query: RequirementQuery) {
+    const where = this.buildWhere(query);
+    const all = await this.prisma.requirement.findMany({
+      where,
+      include: REQUIREMENT_INCLUDE,
+      orderBy: { createdAt: "desc" }
+    });
+
+    const items = all.map((item) => this.sanitize(item));
+
+    if (!query.status) return items;
+
+    return items.filter((item) => item.status === query.status);
+  }
+
+  async page(query: RequirementQuery & { page: number; pageSize: number }) {
+    const where = this.buildWhere(query);
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.requirement.count({ where }),
+      this.prisma.requirement.findMany({
+        where,
+        include: REQUIREMENT_INCLUDE,
+        orderBy: { createdAt: "desc" },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize
+      })
+    ]);
+
+    return {
+      items: rows.map((item) => this.sanitize(item)),
+      total,
+      page: query.page,
+      pageSize: query.pageSize
+    };
+  }
+
+  private buildWhere(query: RequirementQuery): Prisma.RequirementWhereInput {
     const where: Prisma.RequirementWhereInput = {};
     const and: Prisma.RequirementWhereInput[] = [];
     const keyword = query.keyword?.trim();
@@ -164,17 +200,7 @@ export class RequirementsService {
       };
     }
 
-    const all = await this.prisma.requirement.findMany({
-      where,
-      include: REQUIREMENT_INCLUDE,
-      orderBy: { createdAt: "desc" }
-    });
-
-    const items = all.map((item) => this.sanitize(item));
-
-    if (!query.status) return items;
-
-    return items.filter((item) => item.status === query.status);
+    return where;
   }
 
   async detail(id: string, user?: AuthUser) {

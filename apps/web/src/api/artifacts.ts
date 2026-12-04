@@ -1,5 +1,5 @@
 import { http } from "./http";
-import type { BuildRecord, Person } from "@/types";
+import type { BuildRecord, Paginated, Person } from "@/types";
 
 export interface ArtifactQuery {
   status?: string;
@@ -9,8 +9,19 @@ export interface ArtifactQuery {
   end?: string;
 }
 
-export async function listArtifacts(query: ArtifactQuery = {}): Promise<BuildRecord[]> {
-  const { data } = await http.get<BuildRecord[]>("/artifacts", { params: query });
+export interface ArtifactPageQuery extends ArtifactQuery {
+  page: number;
+  pageSize: number;
+}
+
+export interface ArtifactPage extends Paginated<BuildRecord> {
+  stats: { success: number; running: number; failed: number };
+}
+
+export async function listArtifactsPage(
+  query: ArtifactPageQuery
+): Promise<ArtifactPage> {
+  const { data } = await http.get<ArtifactPage>("/artifacts/page", { params: query });
   return data;
 }
 

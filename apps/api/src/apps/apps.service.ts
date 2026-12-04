@@ -48,6 +48,24 @@ export class AppsService {
     return apps.map((app) => this.sanitize(app));
   }
 
+  async page(page: number, pageSize: number) {
+    const [total, apps] = await this.prisma.$transaction([
+      this.prisma.app.count(),
+      this.prisma.app.findMany({
+        orderBy: [{ platform: "asc" }, { createdAt: "asc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      })
+    ]);
+
+    return {
+      items: apps.map((app) => this.sanitize(app)),
+      total,
+      page,
+      pageSize
+    };
+  }
+
   async listBranches(id: string): Promise<string[]> {
     const app = await this.prisma.app.findUnique({ where: { id } });
     if (!app) {

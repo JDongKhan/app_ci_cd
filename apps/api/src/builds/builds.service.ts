@@ -108,6 +108,14 @@ function nowStamp(): string {
   )}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 }
 
+type BuildFilter = {
+  status?: string;
+  appId?: string;
+  triggeredBy?: string;
+  start?: Date;
+  end?: Date;
+};
+
 @Injectable()
 export class BuildsService implements OnModuleInit {
   private queue: string[] = [];
@@ -247,13 +255,50 @@ export class BuildsService implements OnModuleInit {
     return builds.map((build) => this.serialize(build, this.nameOf(names, build.triggeredBy)));
   }
 
-  async listAll(filter: {
-    status?: string;
-    appId?: string;
-    triggeredBy?: string;
-    start?: Date;
-    end?: Date;
-  }) {
+  async listAll(filter: BuildFilter) {
+    const where = this.buildWhere(filter);
+
+    const builds = await this.prisma.build.findMany({
+      where,
+      include: this.buildInclude(),
+      orderBy: { createdAt: "desc" }
+    });
+
+    const names = await this.triggerNames(builds);
+    return builds.map((build) => this.serialize(build, this.nameOf(names, build.triggeredBy)));
+  }
+
+  async listAllPage(filter: BuildFilter, page: number, pageSize: number) {
+    const where = this.buildWhere(filter);
+
+    const [total, builds, success, running, failed] = await this.prisma.$transaction([
+      this.prisma.build.count({ where }),
+      this.prisma.build.findMany({
+        where,
+        include: this.buildInclude(),
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      }),
+      this.prisma.build.count({ where: { ...where, status: "success" } }),
+      this.prisma.build.count({ where: { ...where, status: "running" } }),
+      this.prisma.build.count({ where: { ...where, status: "failed" } })
+    ]);
+
+    const names = await this.triggerNames(builds);
+
+    return {
+      items: builds.map((build) =>
+        this.serialize(build, this.nameOf(names, build.triggeredBy))
+      ),
+      total,
+      page,
+      pageSize,
+      stats: { success, running, failed }
+    };
+  }
+
+  private buildWhere(filter: BuildFilter): Prisma.BuildWhereInput {
     const where: Prisma.BuildWhereInput = {};
 
     if (filter.status) {
@@ -275,14 +320,7 @@ export class BuildsService implements OnModuleInit {
       };
     }
 
-    const builds = await this.prisma.build.findMany({
-      where,
-      include: this.buildInclude(),
-      orderBy: { createdAt: "desc" }
-    });
-
-    const names = await this.triggerNames(builds);
-    return builds.map((build) => this.serialize(build, this.nameOf(names, build.triggeredBy)));
+    return where;
   }
 
   async triggerers() {

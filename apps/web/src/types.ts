@@ -1,3 +1,10 @@
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export type Role = "dev" | "qa" | "admin" | "pm";
 export type EditableRole = Exclude<Role, "admin">;
 export type Level = "l1" | "l2" | "l3";

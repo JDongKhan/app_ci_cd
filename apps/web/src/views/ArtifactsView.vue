@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { Refresh } from "@element-plus/icons-vue";
 import QRCode from "qrcode";
@@ -7,7 +7,7 @@ import { listApps } from "@/api/apps";
 import {
   artifactDownloadUrl,
   listArtifactTriggerers,
-  listArtifacts
+  listArtifactsPage
 } from "@/api/artifacts";
 import { getErrorMessage } from "@/api/http";
 import BuildLogDialog from "@/components/builds/BuildLogDialog.vue";
@@ -26,14 +26,11 @@ const filters = reactive({
 const logVisible = ref(false);
 const activeBuild = ref<BuildRecord | null>(null);
 const qrCodes = ref<Record<string, string>>({});
+const page = ref(1);
+const pageSize = ref(10);
+const total = ref(0);
+const stats = ref({ success: 0, running: 0, failed: 0 });
 let timer: ReturnType<typeof setInterval> | null = null;
-
-const stats = computed(() => {
-  const success = builds.value.filter((build) => build.status === "success").length;
-  const running = builds.value.filter((build) => build.status === "running").length;
-  const failed = builds.value.filter((build) => build.status === "failed").length;
-  return { success, running, failed };
-});
 
 async function loadOptions() {
   try {
@@ -49,13 +46,18 @@ async function loadOptions() {
 async function load() {
   loading.value = true;
   try {
-    builds.value = await listArtifacts({
+    const result = await listArtifactsPage({
       status: statusFilter.value || undefined,
       appId: filters.appId || undefined,
       triggeredBy: filters.triggeredBy || undefined,
       start: filters.range?.[0] || undefined,
-      end: filters.range?.[1] || undefined
+      end: filters.range?.[1] || undefined,
+      page: page.value,
+      pageSize: pageSize.value
     });
+    builds.value = result.items;
+    total.value = result.total;
+    stats.value = result.stats;
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载打包产物失败"));
   } finally {
@@ -72,11 +74,28 @@ async function load() {
   }
 }
 
+function search() {
+  page.value = 1;
+  load();
+}
+
+function onPageChange(next: number) {
+  page.value = next;
+  load();
+}
+
+function onSizeChange(size: number) {
+  pageSize.value = size;
+  page.value = 1;
+  load();
+}
+
 function resetFilters() {
   statusFilter.value = "";
   filters.appId = "";
   filters.triggeredBy = "";
   filters.range = [];
+  page.value = 1;
   load();
 }
 
@@ -147,7 +166,7 @@ onBeforeUnmount(() => {
     </section>
 
     <section class="page-toolbar">
-      <el-select v-model="statusFilter" class="filter-select" placeholder="全部状态" clearable @change="load">
+      <el-select v-model="statusFilter" class="filter-select" placeholder="全部状态" clearable @change="search">
         <el-option label="已入库" value="success" />
         <el-option label="打包中" value="running" />
         <el-option label="失败" value="failed" />
@@ -158,7 +177,7 @@ onBeforeUnmount(() => {
         placeholder="全部应用"
         clearable
         filterable
-        @change="load"
+        @change="search"
       >
         <el-option v-for="app in apps" :key="app.id" :label="app.name" :value="app.id" />
       </el-select>
@@ -168,7 +187,7 @@ onBeforeUnmount(() => {
         placeholder="全部触发人"
         clearable
         filterable
-        @change="load"
+        @change="search"
       >
         <el-option
           v-for="person in triggerers"
@@ -184,7 +203,7 @@ onBeforeUnmount(() => {
         value-format="YYYY-MM-DD"
         start-placeholder="开始日期"
         end-placeholder="结束日期"
-        @change="load"
+        @change="search"
       />
       <el-button @click="resetFilters">重置</el-button>
       <span class="muted-text">
@@ -285,6 +304,20 @@ onBeforeUnmount(() => {
         <div class="empty-title">暂无打包记录</div>
         <p>在任务的 CI 流水中点击打包后，构建与产物会出现在这里。</p>
       </div>
+
+      <div v-if="total" class="table-foot">
+        <span class="muted-text">第 {{ page }} 页 · 每页 {{ pageSize }} 条</span>
+        <el-pagination
+          :current-page="page"
+          :page-size="pageSize"
+          :page-sizes="[10, 20, 50]"
+          :total="total"
+          layout="sizes, prev, pager, next, jumper"
+          background
+          @current-change="onPageChange"
+          @size-change="onSizeChange"
+        />
+      </div>
     </section>
 
     <BuildLogDialog v-model="logVisible" :build="activeBuild" />
@@ -294,6 +327,16 @@ onBeforeUnmount(() => {
 <style scoped>
 .filter-date {
   width: 260px;
+}
+
+.table-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--line);
+  background: #ffffff;
 }
 
 .art-name {

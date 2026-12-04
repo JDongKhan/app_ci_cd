@@ -1,8 +1,18 @@
 import { http } from "./http";
-import type { AppPayload, AppRecord } from "@/types";
+import type { AppPayload, AppRecord, Paginated } from "@/types";
 
 export async function listApps(): Promise<AppRecord[]> {
   const { data } = await http.get<AppRecord[]>("/apps");
+  return data;
+}
+
+export async function listAppsPage(
+  page: number,
+  pageSize: number
+): Promise<Paginated<AppRecord>> {
+  const { data } = await http.get<Paginated<AppRecord>>("/apps/page", {
+    params: { page, pageSize }
+  });
   return data;
 }
 

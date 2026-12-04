@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { Plus, Refresh } from "@element-plus/icons-vue";
-import { createApp, deleteApp, listApps, updateApp } from "@/api/apps";
+import { createApp, deleteApp, listAppsPage, updateApp } from "@/api/apps";
 import { getErrorMessage } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
 import type {
@@ -41,6 +41,9 @@ const DEFAULT_BRANCHES: AppBranches = {
 
 const apps = ref<AppRecord[]>([]);
 const loading = ref(false);
+const page = ref(1);
+const pageSize = ref(10);
+const total = ref(0);
 
 const dialogVisible = ref(false);
 const dialogMode = ref<"create" | "edit">("create");
@@ -82,33 +85,28 @@ function platformLabel(platform: AppPlatform): string {
   return PLATFORM_OPTIONS.find((item) => item.value === platform)?.label ?? platform;
 }
 
-function patternSummary(pattern: string | null): string {
-  if (!pattern) return "—";
-  const list = pattern
-    .split(/[\n,]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-  return list.length ? list.join("、") : "—";
-}
-
-function channelSummary(channels: string | null): string {
-  if (!channels) return "—";
-  const list = channels
-    .split(/[,，]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-  return list.length ? list.join("、") : "—";
-}
-
 async function load() {
   loading.value = true;
   try {
-    apps.value = await listApps();
+    const result = await listAppsPage(page.value, pageSize.value);
+    apps.value = result.items;
+    total.value = result.total;
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载应用配置失败"));
   } finally {
     loading.value = false;
   }
+}
+
+function onPageChange(next: number) {
+  page.value = next;
+  load();
+}
+
+function onSizeChange(size: number) {
+  pageSize.value = size;
+  page.value = 1;
+  load();
 }
 
 function openCreate() {
@@ -178,6 +176,7 @@ async function submit() {
     if (dialogMode.value === "create") {
       await createApp(payload);
       ElMessage.success("应用已创建");
+      page.value = 1;
     } else {
       await updateApp(editingId.value, payload);
       ElMessage.success("应用配置已更新");
@@ -207,6 +206,9 @@ async function removeApp(app: AppRecord) {
   try {
     await deleteApp(app.id);
     ElMessage.success("应用已删除");
+    if (apps.value.length === 1 && page.value > 1) {
+      page.value -= 1;
+    }
     await load();
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "删除应用失败"));
@@ -236,72 +238,61 @@ async function removeApp(app: AppRecord) {
       </div>
     </section>
 
-    <section v-loading="loading" class="apps-section">
-      <div v-if="apps.length" class="app-grid">
-        <article v-for="app in apps" :key="app.id" class="app-card">
-          <div class="app-top">
-            <div>
-              <div class="app-name">
-                {{ app.name }}
-                <span class="platform-pill" :class="`platform-${app.platform}`">
-                  {{ platformLabel(app.platform) }}
-                </span>
-              </div>
-              <div class="app-code">{{ app.code }}</div>
+    <section
+      v-loading="loading"
+      class="apps-section"
+      :class="{ 'table-card': total > 0 }"
+    >
+      <el-table v-if="total" :data="apps" class="app-table" stripe>
+        <el-table-column label="应用" min-width="190">
+          <template #default="{ row }">
+            <div class="app-cell">
+              <b class="app-name">{{ row.name }}</b>
+              <span class="app-code">{{ row.code }}</span>
             </div>
-            <span class="artifact-pill" :class="{ 'component-pill': app.isComponent }">
-              {{ app.isComponent ? "组件" : app.artifactType }}
+          </template>
+        </el-table-column>
+
+        <el-table-column label="平台" width="90">
+          <template #default="{ row }">
+            <span class="platform-pill" :class="`platform-${row.platform}`">
+              {{ platformLabel(row.platform) }}
             </span>
-          </div>
+          </template>
+        </el-table-column>
 
-          <div class="app-repo" :title="app.repo">{{ app.repo }}</div>
-
-          <div class="app-meta">
-            <span>{{ app.stack || "未填写技术栈" }}</span>
-            <span>{{ app.machine }}</span>
-            <span>默认分支 {{ app.defaultBranch }}</span>
-          </div>
-
-          <div class="app-facts">
-            <template v-if="app.isComponent">
-              <span>类型 <b>组件</b></span>
-              <span>组件应用不产出安装包</span>
-            </template>
-            <template v-else>
-              <span>产物 <b>{{ app.artifactType }}</b></span>
-              <span>路径 <b>{{ patternSummary(app.artifactPattern) }}</b></span>
-              <span>渠道 <b>{{ channelSummary(app.channels) }}</b></span>
-            </template>
-          </div>
-
-          <div class="app-script">
-            <span class="script-label">构建脚本</span>
-            <pre class="script-code">{{ app.buildScript }}</pre>
-          </div>
-
-          <div class="branch-line">
-            <span class="branch-key">分支</span>
-            <span
-              v-for="stage in BRANCH_STAGES"
-              :key="stage.key"
-              class="branch-chip"
-              :class="`branch-${stage.key}`"
-            >
-              {{ app.branches[stage.key] }}
+        <el-table-column label="类型" width="80">
+          <template #default="{ row }">
+            <span class="artifact-pill" :class="{ 'component-pill': row.isComponent }">
+              {{ row.isComponent ? "组件" : row.artifactType }}
             </span>
-          </div>
+          </template>
+        </el-table-column>
 
-          <div class="app-foot">
+        <el-table-column label="仓库 / 技术栈" min-width="220" show-overflow-tooltip>
+          <template #default="{ row }">
+            <div class="app-repo">{{ row.repo }}</div>
+            <div class="app-stack">{{ row.stack || "未填写技术栈" }}</div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="构建" width="150">
+          <template #default="{ row }">
+            <div class="app-build">{{ row.machine }}</div>
+            <div class="app-stack">默认分支 {{ row.defaultBranch }}</div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="操作" width="130" align="right" fixed="right">
+          <template #default="{ row }">
             <template v-if="auth.hasPermission('app_edit')">
-              <el-button size="small" @click="openEdit(app)">编辑配置</el-button>
-              <el-button size="small" type="danger" plain @click="removeApp(app)">
-                删除
-              </el-button>
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="removeApp(row)">删除</el-button>
             </template>
-            <span v-else class="readonly-hint">只读 · 无应用编辑权限</span>
-          </div>
-        </article>
-      </div>
+            <span v-else class="readonly-hint">只读</span>
+          </template>
+        </el-table-column>
+      </el-table>
 
       <div v-else class="empty-card">
         <div class="empty-title">还没有应用</div>
@@ -314,6 +305,20 @@ async function removeApp(app: AppRecord) {
         >
           新建应用
         </el-button>
+      </div>
+
+      <div v-if="total" class="table-foot">
+        <span class="muted-text">第 {{ page }} 页 · 每页 {{ pageSize }} 条</span>
+        <el-pagination
+          :current-page="page"
+          :page-size="pageSize"
+          :page-sizes="[10, 20, 50]"
+          :total="total"
+          layout="sizes, prev, pager, next, jumper"
+          background
+          @current-change="onPageChange"
+          @size-change="onSizeChange"
+        />
       </div>
     </section>
 
@@ -439,36 +444,33 @@ async function removeApp(app: AppRecord) {
   min-height: 160px;
 }
 
-.app-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 14px;
+.app-table {
+  width: 100%;
+  font-size: 12.5px;
 }
 
-.app-card {
+.app-cell {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px 18px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
-}
-
-.app-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
 }
 
 .app-name {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.table-foot {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 600;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--line);
+  background: #ffffff;
 }
 
 .platform-pill {
@@ -504,7 +506,6 @@ async function removeApp(app: AppRecord) {
 }
 
 .app-code {
-  margin-top: 2px;
   color: var(--muted);
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11.5px;
@@ -521,71 +522,24 @@ async function removeApp(app: AppRecord) {
 }
 
 .app-repo {
-  padding: 6px 9px;
-  border: 1px solid var(--line-soft);
-  border-radius: 6px;
-  background: #f8fafc;
   color: var(--ink-2);
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 11.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.app-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
+.app-stack {
+  margin-top: 2px;
   color: var(--muted);
-  font-size: 11.5px;
-}
-
-.app-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.app-facts b {
-  margin-left: 3px;
-  color: var(--ink-2);
-  font-weight: 500;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
+  line-height: 1.4;
 }
 
-.app-script {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.script-label {
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.script-code {
-  margin: 0;
-  padding: 8px 10px;
-  background: #f8fafc;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+.app-build {
   color: var(--ink-2);
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-height: 180px;
-  overflow: auto;
-}
-
-.component-hint {
-  margin-left: 8px;
+  font-size: 12px;
 }
 
 .component-pill {
@@ -599,54 +553,9 @@ async function removeApp(app: AppRecord) {
   line-height: 1.6;
 }
 
-.branch-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line);
-}
-
 .branch-key {
   color: var(--muted);
   font-size: 11px;
-}
-
-.branch-chip {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: var(--ink-2);
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10.5px;
-}
-
-.branch-qa {
-  background: #e8f5f2;
-  color: #0f766e;
-}
-
-.branch-uat {
-  background: #eef3ff;
-  color: #1d4ed8;
-}
-
-.branch-release {
-  background: #fff5e6;
-  color: #b45309;
-}
-
-.branch-master {
-  background: #f1f5f9;
-  color: #334155;
-}
-
-.app-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 2px;
 }
 
 .readonly-hint {
