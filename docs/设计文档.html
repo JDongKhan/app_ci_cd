@@ -199,23 +199,34 @@
 </ol>
 <h2 id="sec-3">3. 模块与数据关系</h2>
 <div class="mermaid">erDiagram
+    USERS ||--o{ USERS : reports_to
     USERS ||--o{ REQUIREMENTS : dev_owner
     USERS ||--o{ REQUIREMENT_QA_MEMBERS : qa_member
     REQUIREMENTS ||--o{ REQUIREMENT_QA_MEMBERS : has
+    REQUIREMENTS ||--o{ REQUIREMENT_COMMENTS : has
+    REQUIREMENTS ||--o{ REQUIREMENT_LINKS : links
+    REQUIREMENTS ||--o{ REQUIREMENT_DELEGATES : delegates
+    USERS ||--o{ REQUIREMENT_DELEGATES : delegate
     REQUIREMENTS ||--o{ TASKS : contains
     USERS ||--o{ TASKS : owner
     TASKS ||--o{ PIPELINES : contains
+    APPS ||--o{ APPS : parent_app
+    APPS ||--o{ APP_COMPONENTS : host
+    APPS ||--o{ APP_COMPONENTS : component
     APPS ||--o{ PIPELINES : builds
     PIPELINES ||--o{ PIPELINE_MERGES : has
     PIPELINES ||--o{ PIPELINE_CONFLICTS : has
+    PIPELINE_CONFLICTS ||--o{ PIPELINE_CONFLICT_FILES : contains
     PIPELINES ||--o{ PIPELINE_EVENTS : logs
     PIPELINES ||--o{ BUILDS : runs
     BUILDS ||--o{ ARTIFACTS : produces</div>
 <p>核心链路：</p>
 <pre><code class="language-text">Requirement 1 ── N Task 1 ── N Pipeline 1 ── N Build 1 ── N Artifact
 App 1 ── N Pipeline
+App 1 ── N App（parent_app_id：应用 → 私有组件）
+App N ── N App（app_components：应用 ↔ 组件依赖）
 User 1 ── N Requirement（开发 / 测试 / 产品负责人）
-User 1 ── N Requirement（测试人员）
+User 1 ── N Requirement（测试人员 / 评论 / 代理）
 User 1 ── N Task（开发负责人）
 </code></pre>
 <h2 id="sec-4">4. 通用约定</h2>
@@ -338,6 +349,11 @@ User 1 ── N Task（开发负责人）
 <td><code>team</code></td>
 <td>TEXT</td>
 <td>团队</td>
+</tr>
+<tr>
+<td><code>reports_to_id</code></td>
+<td>TEXT</td>
+<td>直属上级用户 ID（自关联，上级删除时置空）</td>
 </tr>
 <tr>
 <td><code>active</code></td>
@@ -768,7 +784,7 @@ User 1 ── N Task（开发负责人）
 <tr>
 <td><code>platform</code></td>
 <td>TEXT</td>
-<td>android / ios / server / web</td>
+<td>android / ios / server / web / flutter</td>
 </tr>
 <tr>
 <td><code>code</code></td>
@@ -816,14 +832,14 @@ User 1 ── N Task（开发负责人）
 <td>构建机标识</td>
 </tr>
 <tr>
-<td><code>stack</code></td>
-<td>TEXT</td>
-<td>技术栈说明</td>
-</tr>
-<tr>
 <td><code>is_component</code></td>
 <td>INTEGER</td>
-<td>是否组件应用（0/1，默认 0）；组件不产出安装包，不可建流水</td>
+<td>是否组件应用（0/1，默认 0）；公共组件 <code>parent_app_id</code> 为空，应用下的私有组件 <code>parent_app_id</code> 指向宿主应用</td>
+</tr>
+<tr>
+<td><code>parent_app_id</code></td>
+<td>TEXT</td>
+<td>所属应用 ID；为空表示应用或公共组件，非空表示该应用下的私有组件</td>
 </tr>
 <tr>
 <td><code>created_at</code></td>
@@ -836,7 +852,7 @@ User 1 ── N Task（开发负责人）
 <td>更新时间</td>
 </tr>
 </tbody></table></div>
-<p>唯一约束：<code>(name, platform)</code>。Android 和 iOS 可以同名同 code，但平台不同。</p>
+<p>唯一约束：<code>(name, platform)</code>。<code>parent_app_id</code> 建索引，父应用删除时置空。Android 和 iOS 可以同名同 code，但平台不同。</p>
 <h3 id="sec-19a">7.1A app_components 表</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -854,7 +870,7 @@ User 1 ── N Task（开发负责人）
 <tr><td><code>created_by</code></td><td>TEXT</td><td>添加人</td></tr>
 <tr><td><code>created_at</code></td><td>DATETIME</td><td>添加时间</td></tr>
 </tbody></table></div>
-<p>唯一约束：<code>(app_id, component_app_id)</code>；<code>component_app_id</code> 建索引。删除应用时级联删除。</p>
+<p>唯一约束：<code>(app_id, component_app_id)</code>；<code>component_app_id</code> 建索引。删除应用时级联删除。组件挂载由 <code>apps.parent_app_id</code> 表示，本表只记录显式添加的依赖关系。</p>
 <h3 id="sec-19b">7.1B audit_logs 表</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -922,10 +938,11 @@ User 1 ── N Task（开发负责人）
 <ul>
 <li><code>(name, platform)</code> 唯一</li>
 <li><code>repo</code> 为合法 Git 地址</li>
-<li><code>build_script</code> 非空</li>
+<li><code>build_script</code> 非空，缺省 <code>./build_app</code></li>
 <li><code>artifact_type</code> 在允许列表</li>
-<li><code>artifact_pattern</code> 非空</li>
+<li><code>artifact_pattern</code> 可空；组件不强制产物类型与扫描目录</li>
 <li><code>branches_json</code> 四个 key 齐全</li>
+<li><code>parent_app_id</code> 非空时必须指向一个非组件应用；组件下不能再添加组件</li>
 </ul>
 <h3 id="sec-22">7.5 API 与页面</h3>
 <div class="table-wrap"><table>
@@ -938,18 +955,33 @@ User 1 ── N Task（开发负责人）
 </thead>
 <tbody><tr>
 <td>GET</td>
+<td><code>/api/apps/page</code></td>
+<td><code>apps</code>；分页返回应用与公共组件（不返回应用下的私有组件），并带 <code>componentCount</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/apps/:id/children</code></td>
+<td><code>apps</code>；查询应用下的私有组件</td>
+</tr>
+<tr>
+<td>GET</td>
 <td><code>/api/apps</code></td>
 <td><code>apps</code></td>
 </tr>
 <tr>
 <td>POST</td>
 <td><code>/api/apps</code></td>
-<td><code>app_edit</code></td>
+<td><code>app_edit</code>；组件通过 <code>parentAppId</code> 挂载到应用下</td>
 </tr>
 <tr>
 <td>PUT</td>
 <td><code>/api/apps/:id</code></td>
 <td><code>app_edit</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/components/apps</code></td>
+<td>登录即可；可选 <code>appId</code>，有值时返回该应用私有组件 + 公共组件，无值时返回全部组件</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -977,7 +1009,7 @@ User 1 ── N Task（开发负责人）
 <td><code>component_edit</code></td>
 </tr>
 </tbody></table></div>
-<p>页面：<code>/apps</code>，卡片展示平台、仓库、分支、产物配置；勾选「组件」后隐藏产物类型 / 产物扫描目录 / 渠道。组件管理页 <code>/components</code> 按应用维护组件列表，并提供版本查询接口说明。</p>
+<p>页面：<code>/apps</code> 使用分页表格展示应用与公共组件；应用行提供「添加组件」「详情」，公共组件行不能再添加组件；应用详情弹窗管理其子组件（编辑、删除）。组件管理页 <code>/components</code> 顶部选择应用后，只查询该应用的私有组件与公共组件，依赖图与依赖编辑也只在这两类组件中选择；新建流水没有应用上下文，组件列表返回全部公共组件与各应用私有组件。</p>
 <h2 id="sec-23">8. 需求设计</h2>
 <h3 id="sec-24">8.1 requirements 表</h3>
 <div class="table-wrap"><table>
@@ -1026,17 +1058,52 @@ User 1 ── N Task（开发负责人）
 <tr>
 <td><code>priority</code></td>
 <td>TEXT</td>
-<td>高 / 中 / 低</td>
+<td>P0 / P1 / P2，默认 P1</td>
 </tr>
 <tr>
 <td><code>start_at</code></td>
 <td>DATETIME</td>
-<td>计划开始</td>
+<td>期望开始（创建时必填）</td>
 </tr>
 <tr>
 <td><code>due_at</code></td>
 <td>DATETIME</td>
-<td>计划结束</td>
+<td>期望结束（创建时必填）</td>
+</tr>
+<tr>
+<td><code>estimated_hours</code></td>
+<td>REAL</td>
+<td>预计工时，可空</td>
+</tr>
+<tr>
+<td><code>dev_start_at</code></td>
+<td>DATETIME</td>
+<td>研发开始时间，可空</td>
+</tr>
+<tr>
+<td><code>dev_end_at</code></td>
+<td>DATETIME</td>
+<td>研发结束时间，可空</td>
+</tr>
+<tr>
+<td><code>qa_start_at</code></td>
+<td>DATETIME</td>
+<td>测试开始时间，可空</td>
+</tr>
+<tr>
+<td><code>qa_end_at</code></td>
+<td>DATETIME</td>
+<td>测试结束时间，可空</td>
+</tr>
+<tr>
+<td><code>dev_hours</code></td>
+<td>REAL</td>
+<td>研发工时，可空</td>
+</tr>
+<tr>
+<td><code>qa_hours</code></td>
+<td>REAL</td>
+<td>测试工时，可空</td>
 </tr>
 <tr>
 <td><code>created_at</code></td>
@@ -1070,6 +1137,59 @@ User 1 ── N Task（开发负责人）
 </tr>
 </tbody></table></div>
 <p>复合主键 <code>(requirement_id, user_id)</code>。测试负责人自动包含在测试人员内；<code>req_member</code> 权限可维护该列表。</p>
+<p>研发排期、测试排期与工时写入 <code>requirements</code> 的 <code>dev_*</code> / <code>qa_*</code> 字段；研发、测试可把职责代理给无权限成员，记录在 <code>requirement_delegates</code>。</p>
+<h3 id="sec-25a">8.2A requirement_comments 表</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>id</code></td><td>TEXT</td><td>主键</td></tr>
+<tr><td><code>requirement_id</code></td><td>TEXT</td><td>需求</td></tr>
+<tr><td><code>author_id</code></td><td>TEXT</td><td>评论人</td></tr>
+<tr><td><code>content</code></td><td>TEXT</td><td>评论内容</td></tr>
+<tr><td><code>created_at</code></td><td>DATETIME</td><td>创建时间</td></tr>
+<tr><td><code>updated_at</code></td><td>DATETIME</td><td>更新时间</td></tr>
+</tbody></table></div>
+<p>外键：需求删除时级联删除；作者删除受限制。按创建时间正序展示。</p>
+<h3 id="sec-25b">8.2B requirement_links 表</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>id</code></td><td>TEXT</td><td>主键</td></tr>
+<tr><td><code>requirement_id</code></td><td>TEXT</td><td>需求</td></tr>
+<tr><td><code>related_requirement_id</code></td><td>TEXT</td><td>关联需求</td></tr>
+<tr><td><code>created_at</code></td><td>DATETIME</td><td>创建时间</td></tr>
+</tbody></table></div>
+<p>唯一约束 <code>(requirement_id, related_requirement_id)</code>；关系双向展示，对端通过反向查询得到。</p>
+<h3 id="sec-25c">8.2C requirement_delegates 表</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>id</code></td><td>TEXT</td><td>主键</td></tr>
+<tr><td><code>requirement_id</code></td><td>TEXT</td><td>需求</td></tr>
+<tr><td><code>user_id</code></td><td>TEXT</td><td>代理人</td></tr>
+<tr><td><code>scope</code></td><td>TEXT</td><td>代理范围：dev / qa</td></tr>
+<tr><td><code>granted_by_id</code></td><td>TEXT</td><td>授权人</td></tr>
+<tr><td><code>created_at</code></td><td>DATETIME</td><td>创建时间</td></tr>
+</tbody></table></div>
+<p>唯一约束 <code>(requirement_id, user_id, scope)</code>；负责人可把研发或测试职责代理给没有对应权限的成员。</p>
 <h3 id="sec-26">8.3 负责人规则</h3>
 <ul>
 <li>开发负责人 <code>role = dev</code> 且启用</li>
@@ -1185,7 +1305,7 @@ User 1 ── N Task（开发负责人）
 <tr>
 <td><code>priority</code></td>
 <td>TEXT</td>
-<td>高 / 中 / 低</td>
+<td>P0 / P1 / P2，默认 P1</td>
 </tr>
 <tr>
 <td><code>start_at</code></td>
@@ -1232,8 +1352,13 @@ User 1 ── N Task（开发负责人）
 <td>DATETIME</td>
 <td>软删除时间</td>
 </tr>
+<tr>
+<td><code>estimated_hours</code></td>
+<td>REAL</td>
+<td>预计工时，可空</td>
+</tr>
 </tbody></table></div>
-<p>索引：<code>req_id</code>、<code>owner_id</code>、<code>due_at</code>、<code>status</code>。</p>
+<p>索引：<code>req_id</code>、<code>owner_id</code>、<code>status</code>。</p>
 <h3 id="sec-32">9.2 任务状态</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -2552,205 +2677,369 @@ storage/artifacts/&lt;appId&gt;/&lt;buildId&gt;/      # 正式产物
 <blockquote>
 <p>SQLite 语法，用于评审和初始化；正式开发以 Prisma schema 和迁移为准。</p>
 </blockquote>
-<pre><code class="language-sql">PRAGMA foreign_keys = ON;
-
-CREATE TABLE users (
-  id            TEXT PRIMARY KEY,
-  account       TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  name          TEXT NOT NULL,
-  role          TEXT NOT NULL,
-  level         TEXT,
-  team          TEXT,
-  active        INTEGER NOT NULL DEFAULT 1,
-  last_login_at DATETIME,
-  created_at    DATETIME NOT NULL,
-  updated_at    DATETIME NOT NULL
+<pre><code class="language-sql">
+-- CreateTable
+CREATE TABLE "users" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "account" TEXT NOT NULL,
+    "password_hash" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "role" TEXT NOT NULL,
+    "level" TEXT,
+    "team" TEXT,
+    "reports_to_id" TEXT,
+    "active" BOOLEAN NOT NULL DEFAULT true,
+    "last_login_at" DATETIME,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "users_reports_to_id_fkey" FOREIGN KEY ("reports_to_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
-CREATE INDEX idx_users_role_level ON users(role, level);
-CREATE INDEX idx_users_active ON users(active);
 
-CREATE TABLE role_permissions (
-  role           TEXT NOT NULL,
-  level          TEXT NOT NULL,
-  permission_key TEXT NOT NULL,
-  PRIMARY KEY (role, level, permission_key)
-);
-CREATE INDEX idx_role_permissions_key ON role_permissions(permission_key);
+-- CreateTable
+CREATE TABLE "role_permissions" (
+    "role" TEXT NOT NULL,
+    "level" TEXT NOT NULL,
+    "permission_key" TEXT NOT NULL,
 
-CREATE TABLE apps (
-  id               TEXT PRIMARY KEY,
-  name             TEXT NOT NULL,
-  platform         TEXT NOT NULL,
-  code             TEXT NOT NULL,
-  repo             TEXT NOT NULL,
-  default_branch   TEXT NOT NULL,
-  build_script     TEXT NOT NULL,
-  artifact_type    TEXT NOT NULL,
-  artifact_pattern TEXT NOT NULL,
-  branches_json    TEXT NOT NULL,
-  machine          TEXT,
-  stack            TEXT,
-  created_at       DATETIME NOT NULL,
-  updated_at       DATETIME NOT NULL,
-  UNIQUE (name, platform)
+    PRIMARY KEY ("role", "level", "permission_key")
 );
-CREATE INDEX idx_apps_platform ON apps(platform);
 
-CREATE TABLE requirements (
-  id           TEXT PRIMARY KEY,
-  code         TEXT NOT NULL UNIQUE,
-  title        TEXT NOT NULL,
-  description  TEXT,
-  dev_owner_id TEXT NOT NULL REFERENCES users(id),
-  qa_owner_id  TEXT NOT NULL REFERENCES users(id),
-  pm_owner_id  TEXT NOT NULL REFERENCES users(id),
-  priority     TEXT NOT NULL DEFAULT &#39;中&#39;,
-  start_at     DATETIME,
-  due_at       DATETIME,
-  created_at   DATETIME NOT NULL,
-  updated_at   DATETIME NOT NULL
+-- CreateTable
+CREATE TABLE "apps" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "platform" TEXT NOT NULL,
+    "code" TEXT NOT NULL,
+    "repo" TEXT NOT NULL,
+    "default_branch" TEXT NOT NULL DEFAULT 'main',
+    "build_script" TEXT NOT NULL DEFAULT './build_app',
+    "artifact_type" TEXT NOT NULL,
+    "artifact_pattern" TEXT,
+    "channels" TEXT,
+    "is_component" BOOLEAN NOT NULL DEFAULT false,
+    "branches_json" TEXT NOT NULL,
+    "machine" TEXT NOT NULL DEFAULT 'builder-01',
+    "parent_app_id" TEXT,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "apps_parent_app_id_fkey" FOREIGN KEY ("parent_app_id") REFERENCES "apps" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
-CREATE INDEX idx_requirements_dev_owner ON requirements(dev_owner_id);
-CREATE INDEX idx_requirements_qa_owner ON requirements(qa_owner_id);
-CREATE INDEX idx_requirements_pm_owner ON requirements(pm_owner_id);
 
-CREATE TABLE requirement_qa_members (
-  requirement_id TEXT NOT NULL REFERENCES requirements(id) ON DELETE CASCADE,
-  user_id        TEXT NOT NULL REFERENCES users(id),
-  PRIMARY KEY (requirement_id, user_id)
+-- CreateTable
+CREATE TABLE "app_components" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "app_id" TEXT NOT NULL,
+    "component_app_id" TEXT NOT NULL,
+    "version" TEXT,
+    "created_by" TEXT,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "app_components_app_id_fkey" FOREIGN KEY ("app_id") REFERENCES "apps" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "app_components_component_app_id_fkey" FOREIGN KEY ("component_app_id") REFERENCES "apps" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
-CREATE INDEX idx_requirement_qa_members_user ON requirement_qa_members(user_id);
 
-CREATE TABLE tasks (
-  id          TEXT PRIMARY KEY,
-  req_id      TEXT NOT NULL REFERENCES requirements(id),
-  title       TEXT NOT NULL,
-  description TEXT,
-  owner_id    TEXT NOT NULL REFERENCES users(id),
-  priority    TEXT NOT NULL DEFAULT &#39;中&#39;,
-  start_at    DATETIME,
-  due_at      DATETIME,
-  status      TEXT NOT NULL DEFAULT &#39;none&#39;,
-  status_at   DATETIME,
-  status_by   TEXT REFERENCES users(id),
-  finished_at DATETIME,
-  created_at  DATETIME NOT NULL,
-  updated_at  DATETIME NOT NULL,
-  deleted_at  DATETIME
+-- CreateTable
+CREATE TABLE "requirements" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "code" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "description" TEXT,
+    "dev_owner_id" TEXT NOT NULL,
+    "qa_owner_id" TEXT NOT NULL,
+    "pm_owner_id" TEXT NOT NULL,
+    "priority" TEXT NOT NULL DEFAULT 'P1',
+    "start_at" DATETIME NOT NULL,
+    "due_at" DATETIME NOT NULL,
+    "dev_start_at" DATETIME,
+    "dev_end_at" DATETIME,
+    "qa_start_at" DATETIME,
+    "qa_end_at" DATETIME,
+    "dev_hours" REAL,
+    "qa_hours" REAL,
+    "estimated_hours" REAL,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "requirements_dev_owner_id_fkey" FOREIGN KEY ("dev_owner_id") REFERENCES "users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "requirements_qa_owner_id_fkey" FOREIGN KEY ("qa_owner_id") REFERENCES "users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "requirements_pm_owner_id_fkey" FOREIGN KEY ("pm_owner_id") REFERENCES "users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-CREATE INDEX idx_tasks_req ON tasks(req_id);
-CREATE INDEX idx_tasks_owner ON tasks(owner_id);
-CREATE INDEX idx_tasks_due ON tasks(due_at);
-CREATE INDEX idx_tasks_status ON tasks(status);
 
-CREATE TABLE pipelines (
-  id            TEXT PRIMARY KEY,
-  task_id       TEXT NOT NULL REFERENCES tasks(id),
-  app_id        TEXT NOT NULL REFERENCES apps(id),
-  name          TEXT NOT NULL,
-  branch        TEXT NOT NULL,
-  status        TEXT NOT NULL DEFAULT &#39;none&#39;,
-  rework_from   TEXT,
-  rework_reason TEXT,
-  rework_by     TEXT REFERENCES users(id),
-  rework_at     DATETIME,
-  created_at    DATETIME NOT NULL,
-  updated_at    DATETIME NOT NULL,
-  UNIQUE (task_id, app_id, branch)
+-- CreateTable
+CREATE TABLE "requirement_links" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "requirement_id" TEXT NOT NULL,
+    "related_requirement_id" TEXT NOT NULL,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "requirement_links_requirement_id_fkey" FOREIGN KEY ("requirement_id") REFERENCES "requirements" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "requirement_links_related_requirement_id_fkey" FOREIGN KEY ("related_requirement_id") REFERENCES "requirements" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
-CREATE INDEX idx_pipelines_task ON pipelines(task_id);
-CREATE INDEX idx_pipelines_app_status ON pipelines(app_id, status);
 
-CREATE TABLE pipeline_merges (
-  id                 TEXT PRIMARY KEY,
-  pipeline_id        TEXT NOT NULL REFERENCES pipelines(id),
-  stage              TEXT NOT NULL,
-  from_branch        TEXT NOT NULL,
-  to_branch          TEXT NOT NULL,
-  sha                TEXT NOT NULL,
-  commits            INTEGER NOT NULL DEFAULT 0,
-  operator_id        TEXT REFERENCES users(id),
-  merged_at          DATETIME NOT NULL,
-  invalidated_at     DATETIME,
-  invalidated_reason TEXT
+-- CreateTable
+CREATE TABLE "requirement_delegates" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "requirement_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "scope" TEXT NOT NULL,
+    "granted_by_id" TEXT NOT NULL,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "requirement_delegates_requirement_id_fkey" FOREIGN KEY ("requirement_id") REFERENCES "requirements" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "requirement_delegates_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "requirement_delegates_granted_by_id_fkey" FOREIGN KEY ("granted_by_id") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
-CREATE INDEX idx_merges_pipeline_stage ON pipeline_merges(pipeline_id, stage, merged_at);
 
-CREATE TABLE pipeline_conflicts (
-  id          TEXT PRIMARY KEY,
-  pipeline_id TEXT NOT NULL REFERENCES pipelines(id),
-  stage       TEXT NOT NULL,
-  temp_branch TEXT NOT NULL,
-  created_at  DATETIME NOT NULL,
-  resolved_at DATETIME,
-  resolved_by TEXT REFERENCES users(id)
+-- CreateTable
+CREATE TABLE "requirement_comments" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "requirement_id" TEXT NOT NULL,
+    "author_id" TEXT NOT NULL,
+    "content" TEXT NOT NULL,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "requirement_comments_requirement_id_fkey" FOREIGN KEY ("requirement_id") REFERENCES "requirements" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "requirement_comments_author_id_fkey" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-CREATE INDEX idx_conflicts_pipeline_stage ON pipeline_conflicts(pipeline_id, stage, created_at);
 
-CREATE TABLE pipeline_conflict_files (
-  id          TEXT PRIMARY KEY,
-  conflict_id TEXT NOT NULL REFERENCES pipeline_conflicts(id) ON DELETE CASCADE,
-  path        TEXT NOT NULL,
-  UNIQUE (conflict_id, path)
-);
-CREATE INDEX idx_conflict_files_conflict ON pipeline_conflict_files(conflict_id);
+-- CreateTable
+CREATE TABLE "requirement_qa_members" (
+    "requirement_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
 
-CREATE TABLE pipeline_events (
-  id           TEXT PRIMARY KEY,
-  pipeline_id  TEXT NOT NULL REFERENCES pipelines(id),
-  type         TEXT NOT NULL,
-  from_status  TEXT,
-  to_status    TEXT,
-  payload_json TEXT,
-  actor_id     TEXT REFERENCES users(id),
-  created_at   DATETIME NOT NULL
+    PRIMARY KEY ("requirement_id", "user_id"),
+    CONSTRAINT "requirement_qa_members_requirement_id_fkey" FOREIGN KEY ("requirement_id") REFERENCES "requirements" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "requirement_qa_members_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-CREATE INDEX idx_pipeline_events_pipeline ON pipeline_events(pipeline_id, created_at);
 
-CREATE TABLE builds (
-  id             TEXT PRIMARY KEY,
-  pipeline_id    TEXT NOT NULL REFERENCES pipelines(id),
-  stage          TEXT NOT NULL,
-  merge_sha      TEXT NOT NULL,
-  status         TEXT NOT NULL DEFAULT &#39;running&#39;,
-  progress       INTEGER NOT NULL DEFAULT 0,
-  started_at     DATETIME,
-  finished_at    DATETIME,
-  duration_ms    INTEGER,
-  exit_code      INTEGER,
-  fail_reason    TEXT,
-  log_path       TEXT,
-  log_size_bytes INTEGER NOT NULL DEFAULT 0,
-  log_tail       TEXT,
-  log_truncated  INTEGER NOT NULL DEFAULT 0,
-  log_deleted_at DATETIME,
-  triggered_by   TEXT REFERENCES users(id),
-  created_at     DATETIME NOT NULL
+-- CreateTable
+CREATE TABLE "tasks" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "req_id" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "description" TEXT,
+    "owner_id" TEXT NOT NULL,
+    "priority" TEXT NOT NULL DEFAULT 'P1',
+    "start_at" DATETIME NOT NULL,
+    "due_at" DATETIME NOT NULL,
+    "estimated_hours" REAL,
+    "status" TEXT NOT NULL DEFAULT 'none',
+    "status_at" DATETIME,
+    "status_by" TEXT,
+    "finished_at" DATETIME,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" DATETIME NOT NULL,
+    "deleted_at" DATETIME,
+    CONSTRAINT "tasks_req_id_fkey" FOREIGN KEY ("req_id") REFERENCES "requirements" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "tasks_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-CREATE INDEX idx_builds_pipeline_stage ON builds(pipeline_id, stage, created_at);
-CREATE INDEX idx_builds_status ON builds(status, created_at);
 
-CREATE TABLE artifacts (
-  id                 TEXT PRIMARY KEY,
-  build_id           TEXT NOT NULL REFERENCES builds(id),
-  original_name      TEXT NOT NULL,
-  display_name       TEXT NOT NULL,
-  type               TEXT NOT NULL,
-  mime_type          TEXT NOT NULL,
-  size_bytes         INTEGER NOT NULL,
-  sha256             TEXT NOT NULL,
-  relative_path      TEXT NOT NULL,
-  status             TEXT NOT NULL DEFAULT &#39;available&#39;,
-  download_count     INTEGER NOT NULL DEFAULT 0,
-  last_downloaded_at DATETIME,
-  created_at         DATETIME NOT NULL,
-  deleted_at         DATETIME,
-  UNIQUE (build_id, relative_path)
+-- CreateTable
+CREATE TABLE "pipelines" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "task_id" TEXT NOT NULL,
+    "app_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "branch" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'none',
+    "rework_from" TEXT,
+    "rework_reason" TEXT,
+    "rework_by" TEXT,
+    "rework_at" DATETIME,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "pipelines_task_id_fkey" FOREIGN KEY ("task_id") REFERENCES "tasks" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "pipelines_app_id_fkey" FOREIGN KEY ("app_id") REFERENCES "apps" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-CREATE INDEX idx_artifacts_build ON artifacts(build_id);
-CREATE INDEX idx_artifacts_status_created ON artifacts(status, created_at);
-CREATE INDEX idx_artifacts_sha ON artifacts(sha256);
+
+-- CreateTable
+CREATE TABLE "pipeline_merges" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "pipeline_id" TEXT NOT NULL,
+    "stage" TEXT NOT NULL,
+    "from_branch" TEXT NOT NULL,
+    "to_branch" TEXT NOT NULL,
+    "sha" TEXT NOT NULL,
+    "commits" INTEGER NOT NULL DEFAULT 0,
+    "operator_id" TEXT,
+    "merged_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "invalidated_at" DATETIME,
+    "invalidated_reason" TEXT,
+    CONSTRAINT "pipeline_merges_pipeline_id_fkey" FOREIGN KEY ("pipeline_id") REFERENCES "pipelines" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "pipeline_conflicts" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "pipeline_id" TEXT NOT NULL,
+    "stage" TEXT NOT NULL,
+    "temp_branch" TEXT NOT NULL,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "resolved_at" DATETIME,
+    "resolved_by" TEXT,
+    CONSTRAINT "pipeline_conflicts_pipeline_id_fkey" FOREIGN KEY ("pipeline_id") REFERENCES "pipelines" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "pipeline_conflict_files" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "conflict_id" TEXT NOT NULL,
+    "path" TEXT NOT NULL,
+    CONSTRAINT "pipeline_conflict_files_conflict_id_fkey" FOREIGN KEY ("conflict_id") REFERENCES "pipeline_conflicts" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "pipeline_events" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "pipeline_id" TEXT NOT NULL,
+    "type" TEXT NOT NULL,
+    "from_status" TEXT,
+    "to_status" TEXT,
+    "payload_json" TEXT,
+    "actor_id" TEXT,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "pipeline_events_pipeline_id_fkey" FOREIGN KEY ("pipeline_id") REFERENCES "pipelines" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "builds" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "pipeline_id" TEXT NOT NULL,
+    "stage" TEXT NOT NULL,
+    "build_number" INTEGER NOT NULL DEFAULT 0,
+    "version_name" TEXT,
+    "version_code" INTEGER,
+    "channel" TEXT,
+    "merge_sha" TEXT,
+    "status" TEXT NOT NULL DEFAULT 'running',
+    "progress" INTEGER NOT NULL DEFAULT 0,
+    "started_at" DATETIME,
+    "finished_at" DATETIME,
+    "duration_ms" INTEGER,
+    "exit_code" INTEGER,
+    "fail_reason" TEXT,
+    "log_path" TEXT,
+    "log_size_bytes" INTEGER NOT NULL DEFAULT 0,
+    "log_tail" TEXT,
+    "log_truncated" BOOLEAN NOT NULL DEFAULT false,
+    "log_deleted_at" DATETIME,
+    "triggered_by" TEXT,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "builds_pipeline_id_fkey" FOREIGN KEY ("pipeline_id") REFERENCES "pipelines" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "artifacts" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "build_id" TEXT NOT NULL,
+    "original_name" TEXT NOT NULL,
+    "display_name" TEXT NOT NULL,
+    "type" TEXT NOT NULL,
+    "mime_type" TEXT NOT NULL,
+    "size_bytes" INTEGER NOT NULL,
+    "sha256" TEXT NOT NULL,
+    "relative_path" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'available',
+    "download_count" INTEGER NOT NULL DEFAULT 0,
+    "last_downloaded_at" DATETIME,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "deleted_at" DATETIME,
+    CONSTRAINT "artifacts_build_id_fkey" FOREIGN KEY ("build_id") REFERENCES "builds" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "audit_logs" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "actor_id" TEXT,
+    "actor_name" TEXT NOT NULL,
+    "actor_account" TEXT,
+    "actor_role" TEXT,
+    "action" TEXT NOT NULL,
+    "module" TEXT NOT NULL,
+    "summary" TEXT NOT NULL,
+    "method" TEXT NOT NULL,
+    "path" TEXT NOT NULL,
+    "status_code" INTEGER NOT NULL,
+    "payload" TEXT,
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "users_account_key" ON "users"("account");
+
+-- CreateIndex
+CREATE INDEX "users_reports_to_id_idx" ON "users"("reports_to_id");
+
+-- CreateIndex
+CREATE INDEX "apps_parent_app_id_idx" ON "apps"("parent_app_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "apps_name_platform_key" ON "apps"("name", "platform");
+
+-- CreateIndex
+CREATE INDEX "app_components_component_app_id_idx" ON "app_components"("component_app_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "app_components_app_id_component_app_id_key" ON "app_components"("app_id", "component_app_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "requirements_code_key" ON "requirements"("code");
+
+-- CreateIndex
+CREATE INDEX "requirement_links_related_requirement_id_idx" ON "requirement_links"("related_requirement_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "requirement_links_requirement_id_related_requirement_id_key" ON "requirement_links"("requirement_id", "related_requirement_id");
+
+-- CreateIndex
+CREATE INDEX "requirement_delegates_user_id_idx" ON "requirement_delegates"("user_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "requirement_delegates_requirement_id_user_id_scope_key" ON "requirement_delegates"("requirement_id", "user_id", "scope");
+
+-- CreateIndex
+CREATE INDEX "requirement_comments_requirement_id_idx" ON "requirement_comments"("requirement_id");
+
+-- CreateIndex
+CREATE INDEX "tasks_req_id_idx" ON "tasks"("req_id");
+
+-- CreateIndex
+CREATE INDEX "tasks_owner_id_idx" ON "tasks"("owner_id");
+
+-- CreateIndex
+CREATE INDEX "tasks_status_idx" ON "tasks"("status");
+
+-- CreateIndex
+CREATE INDEX "pipelines_task_id_idx" ON "pipelines"("task_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "pipelines_task_id_app_id_branch_key" ON "pipelines"("task_id", "app_id", "branch");
+
+-- CreateIndex
+CREATE INDEX "pipeline_merges_pipeline_id_idx" ON "pipeline_merges"("pipeline_id");
+
+-- CreateIndex
+CREATE INDEX "pipeline_conflicts_pipeline_id_idx" ON "pipeline_conflicts"("pipeline_id");
+
+-- CreateIndex
+CREATE INDEX "pipeline_events_pipeline_id_idx" ON "pipeline_events"("pipeline_id");
+
+-- CreateIndex
+CREATE INDEX "builds_pipeline_id_idx" ON "builds"("pipeline_id");
+
+-- CreateIndex
+CREATE INDEX "artifacts_status_created_at_idx" ON "artifacts"("status", "created_at");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "artifacts_build_id_relative_path_key" ON "artifacts"("build_id", "relative_path");
+
+-- CreateIndex
+CREATE INDEX "audit_logs_created_at_idx" ON "audit_logs"("created_at");
+
+-- CreateIndex
+CREATE INDEX "audit_logs_actor_id_idx" ON "audit_logs"("actor_id");
+
+-- CreateIndex
+CREATE INDEX "audit_logs_action_idx" ON "audit_logs"("action");
+
+-- CreateIndex
+CREATE INDEX "audit_logs_module_idx" ON "audit_logs"("module");
 </code></pre>
 
 

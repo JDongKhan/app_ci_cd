@@ -238,7 +238,6 @@ pnpm dev         # 同时启动 web 与 api
 <pre><code class="language-text">data/shipflow.db                         # 运行时数据库，git 忽略
 prisma/schema.prisma                     # 模型定义
 prisma/migrations/**/migration.sql       # 建表 SQL
-prisma/init.sql                          # 演示用合并版初始化 SQL
 storage/artifacts/&lt;appId&gt;/&lt;buildId&gt;/     # 成功产物
 storage/logs/&lt;appId&gt;/&lt;buildId&gt;.log       # 构建日志
 storage/tmp/                             # 产物中转
@@ -247,7 +246,7 @@ workspace/&lt;appId&gt;/                       # git clone，可重建
 <h3 id="sec-8">5.1 关于 <code>.sql</code> 与 <code>.db</code></h3>
 <p>SQLite 的运行时文件是 <code>.db</code> 或 <code>.sqlite</code>，<code>.sql</code> 只是建表和种子脚本。</p>
 <ul>
-<li>源码交付：提交 <code>prisma/migrations/**/migration.sql</code> 和 <code>prisma/init.sql</code>，首次运行 <code>pnpm db:init</code> 生成 <code>data/shipflow.db</code></li>
+<li>源码交付：提交 <code>prisma/migrations/**/migration.sql</code> 与 seed，首次运行 <code>pnpm db:init</code> 执行迁移并生成 <code>data/shipflow.db</code></li>
 <li>演示打包：构建时生成带种子数据的 <code>data/shipflow.db</code>，随演示包分发</li>
 <li>运行中的 <code>.db</code> 不提交 git</li>
 </ul>
@@ -635,7 +634,6 @@ workspace/&lt;appId&gt;/                       # git clone，可重建
 ├─ prisma/
 │  ├─ schema.prisma
 │  ├─ migrations/
-│  ├─ init.sql
 │  └─ seed.ts
 ├─ apps/web/src/config/permissions.ts # 权限项定义（前端维护）
 ├─ data/                   # SQLite 文件
@@ -658,7 +656,7 @@ workspace/&lt;appId&gt;/                       # git clone，可重建
 <h2 id="sec-26">13. 实施顺序</h2>
 <ol>
 <li>搭建 pnpm workspace、<code>apps/web</code>、<code>apps/api</code>、<code>packages/shared</code></li>
-<li>完成 Prisma schema、<code>migration.sql</code>、<code>init.sql</code>、seed</li>
+<li>完成 Prisma schema、迁移（<code>migration.sql</code>）与 seed</li>
 <li>定义仓储接口与 SQLite 实现，补契约测试</li>
 <li>实现登录、账号、角色级别、菜单与动作权限</li>
 <li>实现应用、需求、任务 CRUD；任务状态推进与门禁</li>
