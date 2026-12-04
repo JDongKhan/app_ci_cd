@@ -1,0 +1,40 @@
+apps/api/src/apps/apps.controller.ts
+  h_7886559d21515a 38-43
+apps/api/src/apps/apps.service.ts
+  h_7886559d21515a 22,52-53,55,57-58,66,73-85,96-111,113,115-119,121,135-143,169-176,178-181,235,250-251
+apps/api/src/apps/components.controller.ts
+  h_7886559d21515a 32-37
+apps/api/src/apps/components.service.ts
+  h_7886559d21515a 35-65
+apps/api/src/apps/dto/app.dto.ts
+  h_7886559d21515a 66-69
+apps/web/src/api/apps.ts
+  h_7886559d21515a 19-23
+apps/web/src/api/components.ts
+  h_7886559d21515a 4,9-18
+apps/web/src/components/components/ComponentDependencyGraph.vue
+  h_7886559d21515a 7,15,176,502,504,521-594,844-845,856-868,1250-1251,1262-1320
+apps/web/src/components/pipelines/PipelineFormDialog.vue
+  h_7886559d21515a 6,9-11,30,51-57,60,108-116
+apps/web/src/types.ts
+  h_7886559d21515a 97-98,116-126
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 2,5-11,56-57,62-66,82-97,140,153-171,179-180,215-216,223-226,229,233-235,267-313,369-374,388,390-397,399-406,444,448-450,542-548,552-635,763-817
+apps/web/src/views/ComponentsView.vue
+  h_7886559d21515a 10,20,58-59,152-160,349
+prisma/migrations/20261204230000_add_app_parent/migration.sql
+  h_7886559d21515a 1-5
+prisma/schema.prisma
+  h_7886559d21515a 63,67-69,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "9112eb5d9e14c39ff8c2f163366899795615ef64",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
