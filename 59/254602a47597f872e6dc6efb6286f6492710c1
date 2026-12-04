@@ -1,0 +1,38 @@
+apps/api/src/apps/apps.controller.ts
+  h_7886559d21515a 1-11,31-37
+apps/api/src/apps/apps.service.ts
+  h_7886559d21515a 51-68
+apps/api/src/artifacts/artifacts.controller.ts
+  h_7886559d21515a 61-87
+apps/api/src/builds/builds.service.ts
+  h_7886559d21515a 111-118,258-301,323
+apps/api/src/requirements/requirements.controller.ts
+  h_7886559d21515a 64-88
+apps/api/src/requirements/requirements.service.ts
+  h_7886559d21515a 123-158,203
+apps/web/src/api/apps.ts
+  h_7886559d21515a 2,9-18
+apps/web/src/api/artifacts.ts
+  h_7886559d21515a 2,12-24
+apps/web/src/api/requirements.ts
+  h_7886559d21515a 3,25-38
+apps/web/src/types.ts
+  h_7886559d21515a 1-7
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 5,44-46,91-93,101-111,179,209-211,241-251,253-254,256-259,261-262,264-287,289-290,292-295,309-322,447-449,452,455-457,460-463,466,469-473,527,533-534,537,540,542
+apps/web/src/views/ArtifactsView.vue
+  h_7886559d21515a 2,10,29-32,49,54-56,58-60,77-92,98,169,180,190,206,307-320,332-341
+apps/web/src/views/ReqsView.vue
+  h_7886559d21515a 5,26-28,50,55-57,59-60,68-87,101,116,207,209,212-235,237-266,268-270,272-274,276-281,295-308,325-327,330,334,336-337,343-370
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "59254602a47597f872e6dc6efb6286f6492710c1",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
