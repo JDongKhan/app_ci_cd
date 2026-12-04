@@ -1,0 +1,14 @@
+apps/web/src/components/pipelines/PipelineFormDialog.vue
+  h_7886559d21515a 243-254,331-336,340,345
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "d5139a6f448032cfaf2a1dec3ca69291c6c7c6f6",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
