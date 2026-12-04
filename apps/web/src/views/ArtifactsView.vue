@@ -179,7 +179,12 @@ onBeforeUnmount(() => {
         filterable
         @change="search"
       >
-        <el-option v-for="app in apps" :key="app.id" :label="app.name" :value="app.id" />
+        <el-option
+          v-for="app in apps"
+          :key="app.id"
+          :label="`${app.name} · ${app.code}`"
+          :value="app.id"
+        />
       </el-select>
       <el-select
         v-model="filters.triggeredBy"

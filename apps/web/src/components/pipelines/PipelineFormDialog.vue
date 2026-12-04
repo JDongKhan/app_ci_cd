@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
-import { Delete, Plus } from "@element-plus/icons-vue";
+import { Delete } from "@element-plus/icons-vue";
 import { listAppBranches, listApps } from "@/api/apps";
 import { createPipeline } from "@/api/pipelines";
 import { getErrorMessage } from "@/api/http";
@@ -22,19 +22,22 @@ const visible = computed({
   set: (value: boolean) => emit("update:modelValue", value)
 });
 
-interface PipelineDraft {
-  key: number;
-  appId: string;
-  branch: string;
-}
-
-let keySeed = 0;
-
 const loading = ref(false);
 const submitting = ref(false);
 const apps = ref<AppRecord[]>([]);
-const rows = ref<PipelineDraft[]>([]);
+const selectedAppIds = ref<string[]>([]);
+const branchDrafts = reactive<Record<string, string>>({});
 const branchCache = reactive<Record<string, string[]>>({});
+
+const appMap = computed(() => new Map(apps.value.map((app) => [app.id, app])));
+
+const selectedRows = computed(() =>
+  selectedAppIds.value.map((appId) => ({
+    appId,
+    app: appMap.value.get(appId) ?? null,
+    branch: branchDrafts[appId] ?? ""
+  }))
+);
 
 function defaultBranch(task: TaskDetail | null | undefined): string {
   if (!task) return "feature/";
@@ -42,17 +45,18 @@ function defaultBranch(task: TaskDetail | null | undefined): string {
   return `feature/task-${shortId}`;
 }
 
-function newRow(branch = ""): PipelineDraft {
-  return { key: keySeed++, appId: "", branch };
+function optionLabel(app: AppRecord): string {
+  return app.isComponent
+    ? `${app.name} · ${app.code} · ${app.platform.toUpperCase()} · 组件`
+    : `${app.name} · ${app.code} · ${app.platform.toUpperCase()} · ${app.artifactType}`;
 }
 
-function addRow() {
-  rows.value.push(newRow());
+function effectiveBranch(appId: string): string {
+  return (branchDrafts[appId] ?? "").trim() || defaultBranch(props.task);
 }
 
-function removeRow(index: number) {
-  if (rows.value.length === 1) return;
-  rows.value.splice(index, 1);
+function removeApp(appId: string) {
+  selectedAppIds.value = selectedAppIds.value.filter((id) => id !== appId);
 }
 
 function clearBranchCache() {
@@ -62,20 +66,20 @@ function clearBranchCache() {
 }
 
 async function suggestBranches(
-  row: PipelineDraft,
+  appId: string,
   query: string,
   callback: (items: { value: string }[]) => void
 ) {
-  if (!row.appId) {
+  if (!appId) {
     callback([]);
     return;
   }
 
   try {
-    let branches = branchCache[row.appId];
+    let branches = branchCache[appId];
     if (!branches) {
-      branches = await listAppBranches(row.appId);
-      branchCache[row.appId] = branches;
+      branches = await listAppBranches(appId);
+      branchCache[appId] = branches;
     }
 
     const keyword = query.trim().toLowerCase();
@@ -95,16 +99,35 @@ async function load() {
     apps.value = await listApps();
     clearBranchCache();
 
+    for (const key of Object.keys(branchDrafts)) {
+      delete branchDrafts[key];
+    }
+
     const firstApp = apps.value[0];
-    const firstRow = newRow(defaultBranch(props.task));
-    firstRow.appId = firstApp?.id ?? "";
-    rows.value = [firstRow];
+    selectedAppIds.value = firstApp ? [firstApp.id] : [];
+    if (firstApp) {
+      branchDrafts[firstApp.id] = defaultBranch(props.task);
+    }
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载应用列表失败"));
   } finally {
     loading.value = false;
   }
 }
+
+// 选中的应用变化时，补齐/清理对应的分支草稿
+watch(selectedAppIds, (ids) => {
+  for (const id of ids) {
+    if (branchDrafts[id] === undefined) {
+      branchDrafts[id] = defaultBranch(props.task);
+    }
+  }
+  for (const id of Object.keys(branchDrafts)) {
+    if (!ids.includes(id)) {
+      delete branchDrafts[id];
+    }
+  }
+});
 
 watch(
   () => props.modelValue,
@@ -115,18 +138,13 @@ watch(
 );
 
 function validate(): string | null {
-  if (!rows.value.length) return "至少需要一条流水";
-  const seen = new Set<string>();
+  if (!selectedAppIds.value.length) return "请至少选择一个应用";
 
-  for (const [index, row] of rows.value.entries()) {
-    if (!row.appId) return `第 ${index + 1} 条流水请选择应用`;
-    const branch = row.branch.trim();
-    if (!branch) return `第 ${index + 1} 条流水请输入 Feature 分支`;
-    if (branch.length > 120) return `第 ${index + 1} 条流水的分支名不超过 120 个字符`;
-
-    const key = `${row.appId}::${branch}`;
-    if (seen.has(key)) return `第 ${index + 1} 条流水与其他流水使用了相同的应用和分支`;
-    seen.add(key);
+  for (const appId of selectedAppIds.value) {
+    const branch = effectiveBranch(appId);
+    if (branch.length > 120) {
+      return `应用「${appMap.value.get(appId)?.name ?? appId}」的分支名不超过 120 个字符`;
+    }
   }
 
   return null;
@@ -145,40 +163,40 @@ async function submit() {
   try {
     const taskId = props.task.id;
     const results = await Promise.allSettled(
-      rows.value.map((row) =>
+      selectedAppIds.value.map((appId) =>
         createPipeline(taskId, {
-          appId: row.appId,
-          branch: row.branch.trim()
+          appId,
+          branch: effectiveBranch(appId)
         })
       )
     );
 
-    const failedRows: PipelineDraft[] = [];
+    const failedIds: string[] = [];
     let failure: unknown = null;
 
     results.forEach((result, index) => {
       if (result.status === "rejected") {
-        failedRows.push(rows.value[index]);
+        failedIds.push(selectedAppIds.value[index]);
         if (!failure) failure = result.reason;
       }
     });
 
-    const successCount = results.length - failedRows.length;
+    const successCount = results.length - failedIds.length;
     if (successCount > 0) {
       emit("saved");
     }
 
-    if (failedRows.length === 0) {
+    if (failedIds.length === 0) {
       ElMessage.success(`已创建 ${successCount} 条流水`);
       visible.value = false;
       return;
     }
 
-    rows.value = failedRows;
+    selectedAppIds.value = failedIds;
     const reason = getErrorMessage(failure, "创建流水失败");
     ElMessage.error(
       successCount > 0
-        ? `成功 ${successCount} 条，失败 ${failedRows.length} 条：${reason}`
+        ? `成功 ${successCount} 条，失败 ${failedIds.length} 条：${reason}`
         : reason
     );
   } finally {
@@ -190,60 +208,66 @@ async function submit() {
 <template>
   <el-dialog v-model="visible" title="新建 CI 流水" width="720px" destroy-on-close>
     <p class="dialog-hint">
-      一次可创建多条流水，每条可选择不同的应用与 Feature 分支；流水名称默认按「应用名 + 创建时间」自动生成。组件应用也可建流水，供依赖它的应用检查发布状态。分支不存在时会自动创建并推送到远端。分支名包含
+      一次可选择多个应用，每个应用生成一条流水；Feature 分支选填，留空自动使用默认分支。流水名称默认按「应用名 + 创建时间」自动生成。组件应用也可建流水，供依赖它的应用检查发布状态。分支不存在时会自动创建并推送到远端。分支名包含
       <code>conflict</code> 时会模拟合并冲突，便于演示冲突处理。
     </p>
 
+    <el-form label-position="top" class="app-picker">
+      <el-form-item label="应用（可多选）" required>
+        <el-select
+          v-model="selectedAppIds"
+          class="full-width"
+          multiple
+          filterable
+          collapse-tags
+          collapse-tags-tooltip
+          placeholder="选择应用，可多选"
+        >
+          <el-option
+            v-for="app in apps"
+            :key="app.id"
+            :label="optionLabel(app)"
+            :value="app.id"
+          />
+        </el-select>
+      </el-form-item>
+    </el-form>
+
     <div v-loading="loading" class="draft-list">
-      <div v-for="(row, index) in rows" :key="row.key" class="draft-row">
-        <div class="draft-head">
-          <span>流水 {{ index + 1 }}</span>
-          <el-button
-            link
-            type="danger"
-            :icon="Delete"
-            :disabled="rows.length === 1"
-            @click="removeRow(index)"
-          >
-            移除
-          </el-button>
+      <div v-for="row in selectedRows" :key="row.appId" class="draft-row">
+        <div class="draft-app">
+          <b>{{ row.app?.name || row.appId }}</b>
+          <small v-if="row.app">{{ row.app.code }}</small>
         </div>
 
-        <el-form label-position="top">
-          <el-form-item label="应用" required>
-            <el-select
-              v-model="row.appId"
-              class="full-width"
-              placeholder="选择应用"
-            >
-              <el-option
-                v-for="app in apps"
-                :key="app.id"
-                :label="
-                  app.isComponent
-                    ? `${app.name} · ${app.platform.toUpperCase()} · 组件`
-                    : `${app.name} · ${app.platform.toUpperCase()} · ${app.artifactType}`
-                "
-                :value="app.id"
-              />
-            </el-select>
-          </el-form-item>
+        <el-autocomplete
+          v-model="branchDrafts[row.appId]"
+          class="draft-branch"
+          style="width: 20%; flex: 0 0 20%"
+          placeholder="Feature 分支（选填，留空使用默认分支）"
+          :debounce="200"
+          :trigger-on-focus="true"
+          :fetch-suggestions="
+            (query, callback) => suggestBranches(row.appId, query, callback)
+          "
+        />
 
-          <el-form-item label="Feature 分支" required>
-            <el-autocomplete
-              v-model="row.branch"
-              class="full-width"
-              placeholder="feature/xxx"
-              :debounce="200"
-              :trigger-on-focus="true"
-              :fetch-suggestions="(query, callback) => suggestBranches(row, query, callback)"
-            />
-          </el-form-item>
-        </el-form>
+        <el-button
+          class="draft-remove"
+          link
+          type="danger"
+          :icon="Delete"
+          title="移除"
+          aria-label="移除"
+          @click="removeApp(row.appId)"
+        />
+      </div>
+
+      <div v-if="!selectedRows.length && !loading" class="empty-hint">
+        先在上方选择应用，选中后会在这里按应用生成流水行。
       </div>
     </div>
 
-    <el-button plain :icon="Plus" :disabled="loading" @click="addRow">添加流水</el-button>
     <p class="dialog-hint">聚焦 Feature 分支输入框可带出该应用最近的 10 个分支。</p>
 
     <template #footer>
@@ -254,33 +278,74 @@ async function submit() {
 </template>
 
 <style scoped>
+.app-picker {
+  margin-bottom: 4px;
+}
+
 .draft-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+  min-height: 64px;
   margin-bottom: 12px;
 }
 
 .draft-row {
-  padding: 12px 14px 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: #f8fafc;
 }
 
-.draft-head {
+.draft-app {
   display: flex;
+  flex: 0 0 240px;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
+  gap: 8px;
+  min-width: 0;
   color: var(--ink-2);
   font-size: 12.5px;
-  font-weight: 600;
 }
 
-.draft-row :deep(.el-autocomplete),
-.draft-row :deep(.el-select) {
+.draft-app b {
+  flex: 0 0 auto;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draft-app small {
+  overflow: hidden;
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draft-branch {
+  min-width: 0;
+}
+
+.draft-row :deep(.draft-branch .el-input) {
   width: 100%;
+}
+
+.draft-remove {
+  margin-left: auto;
+}
+
+.empty-hint {
+  padding: 22px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
 }
 
 .dialog-hint {
