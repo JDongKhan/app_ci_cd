@@ -9,10 +9,10 @@ import {
   pipelineStatusLabel
 } from "../common/pipeline-status";
 import { PrismaService } from "../prisma/prisma.service";
-import { BuildsService } from "../builds/builds.service";
 import { DependenciesService } from "../dependencies/dependencies.service";
 import { ACTION_ROLES } from "../common/action-permissions";
 import { GitService } from "../common/git.service";
+import { AppOperationQueueService } from "../operations/app-operation-queue.service";
 import { CreatePipelineDto } from "./dto/pipeline.dto";
 
 const PIPELINE_INCLUDE = {
@@ -99,9 +99,9 @@ type PipelineLatestBuild = {
 export class PipelinesService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly buildsService: BuildsService,
     private readonly dependenciesService: DependenciesService,
-    private readonly gitService: GitService
+    private readonly gitService: GitService,
+    private readonly operationQueue: AppOperationQueueService
   ) {}
 
   async listByTask(taskId: string) {
@@ -196,9 +196,51 @@ export class PipelinesService {
 
     await this.assertPermission(user, plan.permission);
 
-    if (this.buildsService.isBusy()) {
-      throw new BadRequestException("打包机正在构建，此时禁止切分支合并");
+    const target = await this.prisma.pipeline.findUnique({
+      where: { id },
+      select: { appId: true }
+    });
+
+    if (!target) {
+      throw new NotFoundException("流水不存在");
     }
+
+    const meta = { pipelineId: id, type: "merge" as const, stage };
+    const lease = this.operationQueue.acquire(target.appId, meta);
+
+    // 应用空闲：保持现有同步流程
+    if (lease) {
+      try {
+        await this.performMerge(id, stage, user);
+        lease.succeed();
+        return this.detail(id);
+      } catch (error) {
+        lease.fail(error);
+        throw error;
+      } finally {
+        lease.release();
+      }
+    }
+
+    // 应用有其他操作：入队并直接返回等待标识
+    const operation = this.operationQueue.enqueue(
+      target.appId,
+      meta,
+      async (queued) => {
+        try {
+          await this.performMerge(id, stage, user);
+          queued.succeed();
+        } catch (error) {
+          queued.fail(error);
+        }
+      }
+    );
+
+    return { waiting: true as const, operation };
+  }
+
+  private async performMerge(id: string, stage: MergeStage, user: AuthUser) {
+    const plan = MERGE_PLAN[stage];
 
     const pipeline = await this.prisma.pipeline.findUnique({
       where: { id },
@@ -359,10 +401,48 @@ export class PipelinesService {
   }
 
   async resolve(id: string, user: AuthUser) {
-    if (this.buildsService.isBusy()) {
-      throw new BadRequestException("打包机正在构建，此时禁止切分支合并");
+    const target = await this.prisma.pipeline.findUnique({
+      where: { id },
+      select: { appId: true }
+    });
+
+    if (!target) {
+      throw new NotFoundException("流水不存在");
     }
 
+    const meta = { pipelineId: id, type: "resolve" as const };
+    const lease = this.operationQueue.acquire(target.appId, meta);
+
+    if (lease) {
+      try {
+        await this.performResolve(id, user);
+        lease.succeed();
+        return this.detail(id);
+      } catch (error) {
+        lease.fail(error);
+        throw error;
+      } finally {
+        lease.release();
+      }
+    }
+
+    const operation = this.operationQueue.enqueue(
+      target.appId,
+      meta,
+      async (queued) => {
+        try {
+          await this.performResolve(id, user);
+          queued.succeed();
+        } catch (error) {
+          queued.fail(error);
+        }
+      }
+    );
+
+    return { waiting: true as const, operation };
+  }
+
+  private async performResolve(id: string, user: AuthUser) {
     const pipeline = await this.prisma.pipeline.findUnique({
       where: { id },
       include: { app: true, conflicts: { where: { resolvedAt: null }, orderBy: { createdAt: "desc" } } }
@@ -806,6 +886,7 @@ export class PipelinesService {
       status: pipeline.status,
       statusLabel: pipelineStatusLabel(pipeline.status),
       progress: pipelineProgress(pipeline.merges),
+      operation: this.operationQueue.getForPipeline(pipeline.id),
       latestBuild,
       app: {
         id: pipeline.app.id,

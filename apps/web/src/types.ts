@@ -422,6 +422,26 @@ export interface PipelineEvent {
   createdAt: string;
 }
 
+export type AppOperationStatus = "queued" | "running" | "success" | "failed";
+
+export interface AppOperation {
+  id: string;
+  appId: string;
+  pipelineId: string;
+  type: "merge" | "resolve" | "build";
+  stage?: string;
+  status: AppOperationStatus;
+  message?: string;
+  createdAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export interface AppOperationWaiting {
+  waiting: true;
+  operation: AppOperation;
+}
+
 export interface Pipeline {
   id: string;
   taskId: string;
@@ -431,6 +451,7 @@ export interface Pipeline {
   status: string;
   statusLabel: string;
   progress: number;
+  operation: AppOperation | null;
   latestBuild: {
     id: string;
     stage: string;

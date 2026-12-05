@@ -158,6 +158,17 @@ export const MENU_GROUPS: MenuGroup[] = [
       { key: "logs", label: "操作日志", route: "/logs", description: "关键操作的执行人与内容留痕" },
       { key: "roles", label: "角色权限", route: "/roles", description: "角色与级别的菜单权限矩阵" },
       { key: "staff", label: "人员管理", route: "/staff", description: "账号、角色、级别与启停" },
+      // 调试面板只在开发模式出现在菜单里
+      ...(import.meta.env.DEV
+        ? [
+            {
+              key: "debug",
+              label: "调试面板",
+              route: "/debug",
+              description: "模拟合并、打包与冲突解决合入"
+            }
+          ]
+        : []),
       { key: "spec", label: "需求说明", route: "/spec", description: "一期范围、状态机与已确认规则" }
     ]
   }

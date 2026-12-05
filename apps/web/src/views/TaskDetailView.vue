@@ -29,6 +29,8 @@ import BuildLogDialog from "@/components/builds/BuildLogDialog.vue";
 import CommitDiffDialog from "@/components/tasks/CommitDiffDialog.vue";
 import CommitListDialog from "@/components/tasks/CommitListDialog.vue";
 import type {
+  AppOperation,
+  AppOperationWaiting,
   BuildRecord,
   Pipeline,
   PipelineDependencyCheck,
@@ -75,6 +77,8 @@ const commitDiffVisible = ref(false);
 const activeCommitSha = ref("");
 const activeCommitPipelineId = ref("");
 let buildsTimer: ReturnType<typeof setInterval> | null = null;
+let operationsTimer: ReturnType<typeof setInterval> | null = null;
+const notifiedFailedOperations = new Set<string>();
 
 const taskId = computed(() => props.taskId || String(route.params.id || ""));
 const requirementHref = computed(() => {
@@ -345,11 +349,75 @@ function openCommitList(pipeline: Pipeline) {
   commitListVisible.value = true;
 }
 
+function isWaitingResult(value: unknown): value is AppOperationWaiting {
+  return Boolean(
+    value && typeof value === "object" && (value as { waiting?: boolean }).waiting
+  );
+}
+
+function activeOperation(pipeline: Pipeline): AppOperation | null {
+  const operation = pipeline.operation;
+  return operation && (operation.status === "queued" || operation.status === "running")
+    ? operation
+    : null;
+}
+
+function isPipelineBusy(pipeline: Pipeline): boolean {
+  return Boolean(activeOperation(pipeline));
+}
+
+function operationLabel(operation: AppOperation | null): string {
+  return operation?.status === "queued" ? "排队中" : "执行中";
+}
+
+function refreshOperationPolling() {
+  const active = task.value?.pipelines.some((pipeline) => isPipelineBusy(pipeline));
+  if (active) {
+    if (!operationsTimer) {
+      operationsTimer = setInterval(() => {
+        void pollOperations();
+      }, 5000);
+    }
+    return;
+  }
+
+  if (operationsTimer) {
+    clearInterval(operationsTimer);
+    operationsTimer = null;
+  }
+}
+
+async function pollOperations() {
+  if (!task.value) return;
+
+  try {
+    const next = await getTask(taskId.value);
+    task.value = next;
+
+    for (const pipeline of next.pipelines) {
+      const operation = pipeline.operation;
+      if (operation?.status === "failed" && !notifiedFailedOperations.has(operation.id)) {
+        notifiedFailedOperations.add(operation.id);
+        ElMessage.error(operation.message || "排队操作执行失败");
+      }
+    }
+
+    if (next.pipelines.some((pipeline) => pipeline.latestBuild?.status === "running")) {
+      await loadBuilds();
+    }
+  } catch {
+    // 轮询失败不打扰用户，下一轮继续
+  }
+
+  refreshOperationPolling();
+}
+
 async function load() {
   loading.value = true;
   try {
     task.value = await getTask(taskId.value);
     await Promise.all([loadBuilds(), loadPipelineCommits()]);
+    refreshOperationPolling();
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载任务详情失败"));
   } finally {
@@ -409,7 +477,12 @@ async function advance() {
 async function doMerge(pipeline: Pipeline, stage: "qa" | "uat" | "release" | "master") {
   actingPipelineId.value = pipeline.id;
   try {
-    await mergePipeline(pipeline.id, stage);
+    const result = await mergePipeline(pipeline.id, stage);
+    if (isWaitingResult(result)) {
+      ElMessage.info(`${MERGE_LABEL[stage]}已加入等待队列`);
+      await load();
+      return;
+    }
     ElMessage.success(`${MERGE_LABEL[stage]}完成`);
     await load();
   } catch (error) {
@@ -423,11 +496,17 @@ async function doMerge(pipeline: Pipeline, stage: "qa" | "uat" | "release" | "ma
 async function resolve(pipeline: Pipeline) {
   actingPipelineId.value = pipeline.id;
   try {
-    await resolvePipeline(pipeline.id);
+    const result = await resolvePipeline(pipeline.id);
+    if (isWaitingResult(result)) {
+      ElMessage.info("已解决冲突 · 合并已加入等待队列");
+      await load();
+      return;
+    }
     ElMessage.success("冲突已解决并完成合并");
     await load();
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "解决冲突失败"));
+    await load();
   } finally {
     actingPipelineId.value = "";
   }
@@ -536,6 +615,12 @@ async function build(pipeline: Pipeline) {
       buildNumber: buildForm.buildNumber,
       channel: buildForm.channel
     });
+    if (isWaitingResult(record)) {
+      ElMessage.info("打包已加入等待队列");
+      buildDialogVisible.value = false;
+      await load();
+      return;
+    }
     ElMessage.success("已进入打包队列");
     activeBuild.value = record;
     buildLogVisible.value = true;
@@ -707,6 +792,9 @@ watch(taskId, () => {
 
 onBeforeUnmount(() => {
   if (buildsTimer) clearInterval(buildsTimer);
+  if (operationsTimer) clearInterval(operationsTimer);
+  buildsTimer = null;
+  operationsTimer = null;
 });
 </script>
 
@@ -889,11 +977,15 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="pipe-actions">
+                  <span v-if="activeOperation(pipeline)" class="pipe-operation">
+                    {{ operationLabel(activeOperation(pipeline)) }}
+                  </span>
                   <el-button
                     v-if="!isBuildRunning(pipeline) && canMerge(pipeline, 'qa')"
                     size="small"
                     type="primary"
                     :loading="actingPipelineId === pipeline.id"
+                    :disabled="isPipelineBusy(pipeline)"
                     @click="doMerge(pipeline, 'qa')"
                   >
                     {{
@@ -907,6 +999,7 @@ onBeforeUnmount(() => {
                     size="small"
                     type="primary"
                     :loading="actingPipelineId === pipeline.id"
+                    :disabled="isPipelineBusy(pipeline)"
                     @click="resolve(pipeline)"
                   >
                     已解决冲突 · 合并
@@ -916,6 +1009,7 @@ onBeforeUnmount(() => {
                     size="small"
                     type="primary"
                     :loading="actingPipelineId === pipeline.id"
+                    :disabled="isPipelineBusy(pipeline)"
                     @click="doMerge(pipeline, 'uat')"
                   >
                     合并 UAT
@@ -925,6 +1019,7 @@ onBeforeUnmount(() => {
                     size="small"
                     type="primary"
                     :loading="actingPipelineId === pipeline.id"
+                    :disabled="isPipelineBusy(pipeline)"
                     @click="doMerge(pipeline, 'release')"
                   >
                     合并 Release
@@ -934,6 +1029,7 @@ onBeforeUnmount(() => {
                     size="small"
                     type="primary"
                     :loading="actingPipelineId === pipeline.id"
+                    :disabled="isPipelineBusy(pipeline)"
                     @click="doMerge(pipeline, 'master')"
                   >
                     合回 master
@@ -943,15 +1039,27 @@ onBeforeUnmount(() => {
                     v-if="canBuild(pipeline) && !isBuildRunning(pipeline)"
                     size="small"
                     :loading="buildingPipelineId === pipeline.id"
+                    :disabled="isPipelineBusy(pipeline)"
                     @click="openBuildDialog(pipeline)"
                   >
                     {{ BUILD_LABEL[pipeline.status] }}
                   </el-button>
                   <template v-if="canVerdict(pipeline)">
-                    <el-button size="small" type="success" @click="verdict(pipeline, true)">
+                    <el-button
+                      size="small"
+                      type="success"
+                      :disabled="isPipelineBusy(pipeline)"
+                      @click="verdict(pipeline, true)"
+                    >
                       自测通过
                     </el-button>
-                    <el-button size="small" type="danger" plain @click="verdict(pipeline, false)">
+                    <el-button
+                      size="small"
+                      type="danger"
+                      plain
+                      :disabled="isPipelineBusy(pipeline)"
+                      @click="verdict(pipeline, false)"
+                    >
                       自测不通过
                     </el-button>
                   </template>
@@ -1759,6 +1867,19 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
+}
+
+.pipe-operation {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #fde68a;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .stage-hint {

@@ -14,6 +14,7 @@ import { Prisma } from "@prisma/client";
 import { AuthUser } from "../common/auth-user.interface";
 import { GitService } from "../common/git.service";
 import { DependenciesService } from "../dependencies/dependencies.service";
+import { AppOperationQueueService } from "../operations/app-operation-queue.service";
 import { pipelineBuildStage } from "../common/pipeline-status";
 import { projectRoot, storageRoot, workspaceRoot } from "../common/storage";
 import { PrismaService } from "../prisma/prisma.service";
@@ -118,13 +119,11 @@ type BuildFilter = {
 
 @Injectable()
 export class BuildsService implements OnModuleInit {
-  private queue: string[] = [];
-  private running = false;
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly gitService: GitService,
-    private readonly dependenciesService: DependenciesService
+    private readonly dependenciesService: DependenciesService,
+    private readonly operationQueue: AppOperationQueueService
   ) {}
 
   async onModuleInit() {
@@ -138,11 +137,54 @@ export class BuildsService implements OnModuleInit {
     });
   }
 
-  isBusy(): boolean {
-    return this.running || this.queue.length > 0;
+  async trigger(pipelineId: string, user: AuthUser, dto: TriggerBuildDto = {}) {
+    const target = await this.prisma.pipeline.findUnique({
+      where: { id: pipelineId },
+      select: { appId: true }
+    });
+
+    if (!target) {
+      throw new NotFoundException("流水不存在");
+    }
+
+    const meta = { pipelineId, type: "build" as const };
+    const lease = this.operationQueue.acquire(target.appId, meta);
+
+    // 应用空闲：保持现有流程，创建构建后异步执行
+    if (lease) {
+      try {
+        const build = await this.createBuild(pipelineId, user, dto);
+        void this.execute(build.id)
+          .then(() => lease.succeed())
+          .catch((error) => lease.fail(error))
+          .finally(() => lease.release());
+        return this.serialize(build, user.name);
+      } catch (error) {
+        lease.fail(error);
+        lease.release();
+        throw error;
+      }
+    }
+
+    // 应用有其他操作：入队并直接返回等待标识
+    const operation = this.operationQueue.enqueue(
+      target.appId,
+      meta,
+      async (queued) => {
+        try {
+          const build = await this.createBuild(pipelineId, user, dto);
+          await this.execute(build.id);
+          queued.succeed();
+        } catch (error) {
+          queued.fail(error);
+        }
+      }
+    );
+
+    return { waiting: true as const, operation };
   }
 
-  async trigger(pipelineId: string, user: AuthUser, dto: TriggerBuildDto = {}) {
+  private async createBuild(pipelineId: string, user: AuthUser, dto: TriggerBuildDto) {
     const pipeline = await this.prisma.pipeline.findUnique({
       where: { id: pipelineId },
       include: { app: true }
@@ -222,7 +264,7 @@ export class BuildsService implements OnModuleInit {
       }
     }
 
-    const build = await this.prisma.build.create({
+    return this.prisma.build.create({
       data: {
         pipelineId,
         stage,
@@ -237,11 +279,6 @@ export class BuildsService implements OnModuleInit {
       },
       include: this.buildInclude()
     });
-
-    this.queue.push(build.id);
-    void this.drain();
-
-    return this.serialize(build, user.name);
   }
 
   async listByTask(taskId: string) {
@@ -397,29 +434,6 @@ export class BuildsService implements OnModuleInit {
       };
     } finally {
       await handle.close();
-    }
-  }
-
-  private async drain() {
-    if (this.running) return;
-    this.running = true;
-
-    try {
-      while (this.queue.length > 0) {
-        const buildId = this.queue.shift();
-        if (!buildId) continue;
-
-        try {
-          await this.execute(buildId);
-        } catch (error) {
-          await this.failBuild(
-            buildId,
-            error instanceof Error ? error.message : "构建执行异常"
-          );
-        }
-      }
-    } finally {
-      this.running = false;
     }
   }
 

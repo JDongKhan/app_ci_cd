@@ -13,6 +13,7 @@ import {
   Reading,
   SwitchButton,
   Tickets,
+  Tools,
   User,
   UserFilled
 } from "@element-plus/icons-vue";
@@ -36,6 +37,7 @@ const iconMap: Record<string, Component> = {
   logs: Tickets,
   roles: Lock,
   staff: User,
+  debug: Tools,
   spec: Reading
 };
 

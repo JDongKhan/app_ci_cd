@@ -128,7 +128,23 @@ const router = createRouter({
           name: "spec",
           component: PlaceholderView,
           meta: { title: "需求说明", description: "一期范围、三类状态与已确认规则", permission: "spec" }
-        }
+        },
+        // 调试面板只在开发模式注册，发布构建不包含该路由
+        ...(import.meta.env.DEV
+          ? [
+              {
+                path: "debug",
+                name: "debug",
+                component: () => import("@/views/DebugView.vue"),
+                meta: {
+                  title: "调试面板",
+                  description: "模拟合并、打包与冲突解决合入",
+                  permission: "debug",
+                  adminOnly: true
+                }
+              }
+            ]
+          : [])
       ]
     }
   ]

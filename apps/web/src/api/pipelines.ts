@@ -1,5 +1,6 @@
 import { http } from "./http";
 import type {
+  AppOperationWaiting,
   Pipeline,
   PipelineDependencyCheck,
   PipelinePayload,
@@ -32,13 +33,20 @@ export async function fetchPipelineDependencies(
 export async function mergePipeline(
   id: string,
   stage: "qa" | "uat" | "release" | "master"
-): Promise<Pipeline> {
-  const { data } = await http.post<Pipeline>(`/pipelines/${id}/merge`, { stage });
+): Promise<Pipeline | AppOperationWaiting> {
+  const { data } = await http.post<Pipeline | AppOperationWaiting>(
+    `/pipelines/${id}/merge`,
+    { stage }
+  );
   return data;
 }
 
-export async function resolvePipeline(id: string): Promise<Pipeline> {
-  const { data } = await http.post<Pipeline>(`/pipelines/${id}/resolve`);
+export async function resolvePipeline(
+  id: string
+): Promise<Pipeline | AppOperationWaiting> {
+  const { data } = await http.post<Pipeline | AppOperationWaiting>(
+    `/pipelines/${id}/resolve`
+  );
   return data;
 }
 
