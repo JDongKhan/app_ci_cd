@@ -1,0 +1,34 @@
+.env.example
+  h_7886559d21515a 7-16
+apps/api/src/builds/build-callback.controller.ts
+  h_7886559d21515a 1-44
+apps/api/src/builds/build.types.ts
+  h_7886559d21515a 1-55
+apps/api/src/builds/builds.module.ts
+  h_7886559d21515a 4,7-9,13-20
+apps/api/src/builds/builds.service.ts
+  h_7886559d21515a 18,20,22,67-71,76-77,108-111,127,391-420,427-430,448,450-488,491,493-498,500-507,509-510,513-515,517-519,521-522,524-526,529-535,537,836-837
+apps/api/src/builds/strategies/build-strategy.factory.ts
+  h_7886559d21515a 1-17
+apps/api/src/builds/strategies/build-strategy.interface.ts
+  h_7886559d21515a 1-33
+apps/api/src/builds/strategies/jenkins-build.strategy.ts
+  h_7886559d21515a 1-75
+apps/api/src/builds/strategies/local-build.strategy.ts
+  h_7886559d21515a 1-139
+apps/api/src/common/git.service.ts
+  h_7886559d21515a 221-238,268-273,279-284,288,293-302,312
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 209-217,984-995,1880-1882,1885
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "d0782013bbfef0a68ede63c2c0f5ff4cda8d897e",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
