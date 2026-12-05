@@ -218,8 +218,24 @@ export class GitService {
 
         await this.git(appId, ["branch", "-f", tempBranch, featureRef]);
 
-        // 一期只做本地合并，临时分支与目标分支都不推送到远端；
-        // 等正式发布流程确认后再统一推送。
+        // 冲突分支基于 Feature 创建并推送到远端，供开发拉取后合入目标分支解决冲突
+        try {
+          await this.git(appId, [
+            "push",
+            "-f",
+            "-u",
+            "origin",
+            `${tempBranch}:${tempBranch}`
+          ]);
+        } catch (pushError) {
+          return {
+            mode: "error",
+            message: `冲突分支 ${tempBranch} 推送失败：${gitErrorText(pushError)}`
+          };
+        }
+
+        await this.git(appId, ["checkout", "-f", tempBranch]).catch(() => {});
+
         return { mode: "real", conflict: true, files, tempBranch };
       }
 
@@ -249,25 +265,42 @@ export class GitService {
     }
 
     try {
+      await this.git(appId, ["fetch", "--all", "--prune", "--quiet"]).catch(() => {});
+
+      const tempRef = (await this.refExists(appId, `origin/${tempBranch}`))
+        ? `origin/${tempBranch}`
+        : tempBranch;
+
       const targetRef = await this.checkoutTarget(appId, targetBranch, defaultBranch);
       if (!targetRef) {
         return { mode: "error", message: `目标分支 ${targetBranch} 不存在` };
       }
 
+      const count = await this.git(appId, [
+        "rev-list",
+        "--count",
+        `HEAD..${tempRef}`
+      ]).catch(() => ({ stdout: "0" }));
+
       await this.git(appId, [
         "merge",
         "--no-ff",
-        tempBranch,
+        tempRef,
         "-m",
         `Merge ${tempBranch} into ${targetBranch}`
       ]);
 
+      // 解决冲突后的目标分支同步回远端
+      try {
+        await this.git(appId, ["push", "origin", `${targetBranch}:${targetBranch}`]);
+      } catch (pushError) {
+        return {
+          mode: "error",
+          message: `目标分支 ${targetBranch} 推送失败：${gitErrorText(pushError)}`
+        };
+      }
+
       const head = await this.git(appId, ["rev-parse", "HEAD"]);
-      const count = await this.git(appId, [
-        "rev-list",
-        "--count",
-        `HEAD..${tempBranch}`
-      ]).catch(() => ({ stdout: "0" }));
 
       return {
         mode: "real",
@@ -276,6 +309,7 @@ export class GitService {
         commits: Number(count.stdout.trim()) || 0
       };
     } catch (error) {
+      await this.git(appId, ["merge", "--abort"]).catch(() => {});
       return {
         mode: "error",
         message: error instanceof Error ? error.message : "Git 合并失败"

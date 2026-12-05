@@ -7,7 +7,6 @@ import {
 } from "@nestjs/common";
 import { promises as fs, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
 import * as path from "node:path";
 import fg from "fast-glob";
 import { Prisma } from "@prisma/client";
@@ -16,9 +15,11 @@ import { GitService } from "../common/git.service";
 import { DependenciesService } from "../dependencies/dependencies.service";
 import { AppOperationQueueService } from "../operations/app-operation-queue.service";
 import { pipelineBuildStage } from "../common/pipeline-status";
-import { projectRoot, storageRoot, workspaceRoot } from "../common/storage";
+import { projectRoot, storageRoot } from "../common/storage";
 import { PrismaService } from "../prisma/prisma.service";
+import { BuildWithPipeline } from "./build.types";
 import { TriggerBuildDto } from "./dto/build.dto";
+import { BuildStrategyFactory } from "./strategies/build-strategy.factory";
 
 type BuildStage = "qa" | "uat" | "release";
 
@@ -42,62 +43,6 @@ const MIME_TYPES: Record<string, string> = {
   zip: "application/zip"
 };
 
-type BuildWithPipeline = {
-  id: string;
-  pipelineId: string;
-  stage: string;
-  buildNumber: number;
-  versionName: string | null;
-  versionCode: number | null;
-  channel: string | null;
-  mergeSha: string | null;
-  status: string;
-  progress: number;
-  startedAt: Date | null;
-  finishedAt: Date | null;
-  durationMs: number | null;
-  exitCode: number | null;
-  failReason: string | null;
-  logPath: string | null;
-  logSizeBytes: number;
-  triggeredBy: string | null;
-  createdAt: Date;
-  pipeline: {
-    id: string;
-    name: string;
-    branch: string;
-    appId: string;
-    task: {
-      id: string;
-      title: string;
-      requirement: { id: string; code: string; title: string } | null;
-    };
-    app: {
-      id: string;
-      name: string;
-      code: string;
-      platform: string;
-      repo: string;
-      defaultBranch: string;
-      artifactType: string;
-      artifactPattern: string | null;
-      branchesJson: string;
-      buildScript: string;
-    };
-  };
-  artifacts: {
-    id: string;
-    displayName: string;
-    originalName: string;
-    type: string;
-    mimeType: string;
-    sizeBytes: number;
-    status: string;
-    downloadCount: number;
-    createdAt: Date;
-  }[];
-};
-
 function pad(value: number) {
   return String(value).padStart(2, "0");
 }
@@ -119,11 +64,17 @@ type BuildFilter = {
 
 @Injectable()
 export class BuildsService implements OnModuleInit {
+  private readonly buildCompletions = new Map<
+    string,
+    { promise: Promise<void>; resolve: () => void }
+  >();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly gitService: GitService,
     private readonly dependenciesService: DependenciesService,
-    private readonly operationQueue: AppOperationQueueService
+    private readonly operationQueue: AppOperationQueueService,
+    private readonly buildStrategyFactory: BuildStrategyFactory
   ) {}
 
   async onModuleInit() {
@@ -154,10 +105,10 @@ export class BuildsService implements OnModuleInit {
     if (lease) {
       try {
         const build = await this.createBuild(pipelineId, user, dto);
-        void this.execute(build.id)
-          .then(() => lease.succeed())
-          .catch((error) => lease.fail(error))
-          .finally(() => lease.release());
+        void this.startBuildExecution(build.id).then(() => {
+          lease.succeed();
+          lease.release();
+        });
         return this.serialize(build, user.name);
       } catch (error) {
         lease.fail(error);
@@ -173,7 +124,7 @@ export class BuildsService implements OnModuleInit {
       async (queued) => {
         try {
           const build = await this.createBuild(pipelineId, user, dto);
-          await this.execute(build.id);
+          await this.startBuildExecution(build.id);
           queued.succeed();
         } catch (error) {
           queued.fail(error);
@@ -437,15 +388,47 @@ export class BuildsService implements OnModuleInit {
     }
   }
 
+  private startBuildExecution(buildId: string): Promise<void> {
+    const completion = this.trackBuildCompletion(buildId);
+
+    void this.execute(buildId).catch((error) => {
+      const message =
+        error instanceof Error ? error.message : "构建执行异常";
+      void this.failBuild(buildId, message).finally(() =>
+        this.resolveBuild(buildId)
+      );
+    });
+
+    return completion;
+  }
+
+  private trackBuildCompletion(buildId: string): Promise<void> {
+    let resolveFn: () => void = () => {};
+    const promise = new Promise<void>((resolve) => {
+      resolveFn = resolve;
+    });
+    this.buildCompletions.set(buildId, { promise, resolve: resolveFn });
+    return promise;
+  }
+
+  private resolveBuild(buildId: string) {
+    const entry = this.buildCompletions.get(buildId);
+    if (!entry) return;
+    this.buildCompletions.delete(buildId);
+    entry.resolve();
+  }
+
   private async execute(buildId: string) {
     const build = await this.prisma.build.findUnique({
       where: { id: buildId },
       include: this.buildInclude()
     });
 
-    if (!build) return;
+    if (!build) {
+      this.resolveBuild(buildId);
+      return;
+    }
 
-    const script = build.pipeline.app.buildScript || "./build_app";
     const startedAt = new Date();
     const logPath = path.join(
       storageRoot(),
@@ -462,145 +445,96 @@ export class BuildsService implements OnModuleInit {
       data: { startedAt, logPath }
     });
 
-    await this.appendLog(
+    const strategy = this.buildStrategyFactory.resolve();
+
+    await strategy.execute({
+      build,
+      buildId,
       logPath,
-      `构建开始 · 流水 ${build.pipeline.name} · 阶段 ${STAGE_LABELS[build.stage]}`
-    );
-    await this.appendLog(logPath, `工作目录 workspace/${build.pipeline.appId}`);
-    await this.appendLog(logPath, `Feature 分支 ${build.pipeline.branch}`);
-    await this.appendLog(logPath, `合并提交 ${build.mergeSha ?? "—"}`);
-    await this.appendLog(logPath, `构建脚本 ${script}`);
-    await this.appendLog(logPath, "检查工作区，必要时克隆仓库");
-
-    try {
-      await this.gitService.ensureWorkspace(
-        build.pipeline.appId,
-        build.pipeline.app.repo,
-        build.pipeline.app.defaultBranch
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "克隆仓库失败";
-      await this.appendLog(logPath, message, "stderr");
-      await this.finishBuild(buildId, logPath, false, 1, message);
-      return;
-    }
-
-    await this.appendLog(logPath, "执行模式：真实构建（本地 workspace）");
-    await this.executeReal(build, buildId, logPath, script);
+      appendLog: (message, stream = "stdout") =>
+        this.appendLog(logPath, message, stream),
+      complete: (success, exitCode, failReason) =>
+        this.finishBuild(buildId, logPath, success, exitCode, failReason),
+      collectArtifacts: (workspace) =>
+        this.collectArtifacts(build, buildId, workspace),
+      setProgress: (progress) =>
+        this.prisma.build
+          .update({ where: { id: buildId }, data: { progress } })
+          .then(() => undefined)
+          .catch(() => undefined),
+      updateVersion: (versionName, versionCode) =>
+        this.prisma.build
+          .update({ where: { id: buildId }, data: { versionName, versionCode } })
+          .then(() => undefined),
+      buildEnv: ({
+        cwd,
+        targetBranch,
+        versionName,
+        versionCode,
+        triggeredByName
+      }) =>
+        this.buildEnv(
+          build,
+          cwd,
+          targetBranch,
+          versionName,
+          versionCode,
+          triggeredByName
+        ),
+      targetBranch: () =>
+        this.targetBranch(build.pipeline.app.branchesJson, build.stage),
+      readVersion: (cwd) => this.readVersion(cwd),
+      triggerName: () => this.triggerName(build.triggeredBy)
+    });
   }
 
-  private async executeReal(
-    build: BuildWithPipeline,
+  async completeFromJenkins(
     buildId: string,
-    logPath: string,
-    script: string
-  ) {
-    const cwd = this.gitService.workspacePath(build.pipeline.appId);
-    const workspace = workspaceRoot();
-
-    await this.appendLog(logPath, `工作区 ${cwd}`);
-
-    const targetBranch = this.targetBranch(
-      build.pipeline.app.branchesJson,
-      build.stage
-    );
-    const version = await this.readVersion(cwd);
-    const versionName = build.versionName ?? version.versionName ?? "0.0.0";
-    const versionCode = build.versionCode ?? version.versionCode ?? build.buildNumber;
-
-    if (versionName !== build.versionName || versionCode !== build.versionCode) {
-      await this.prisma.build.update({
-        where: { id: buildId },
-        data: { versionName, versionCode }
-      });
+    payload: {
+      success: boolean;
+      exitCode?: number;
+      failReason?: string;
+      logTail?: string;
     }
-
-    const env = this.buildEnv(
-      build,
-      cwd,
-      targetBranch,
-      versionName,
-      versionCode,
-      await this.triggerName(build.triggeredBy)
-    );
-
-    await this.appendLog(
-      logPath,
-      `构建参数：VERSION_NAME=${versionName} VERSION_CODE=${versionCode} BUILD_NUMBER=${build.buildNumber} CHANNEL=${build.channel ?? "—"}`
-    );
-    await this.appendLog(
-      logPath,
-      `分支参数：STAGE=${build.stage} FEATURE_BRANCH=${build.pipeline.branch} TARGET_BRANCH=${targetBranch}`
-    );
-    await this.appendLog(
-      logPath,
-      `需求/任务：${build.pipeline.task.requirement?.code ?? "—"} / ${build.pipeline.task.title}`
-    );
-
-    const result = await new Promise<{ code: number; timedOut: boolean }>((resolve) => {
-      const child = spawn("bash", ["-lc", script], {
-        cwd,
-        env
-      });
-
-      let lineCount = 0;
-      let lastProgress = 5;
-      const timeLimit = 30 * 60 * 1000;
-
-      const timeout = setTimeout(() => {
-        child.kill("SIGKILL");
-      }, timeLimit);
-
-      const handleChunk = (stream: string) => (chunk: Buffer) => {
-        const text = chunk
-          .toString("utf8")
-          .split("\n")
-          .filter((line) => line.length > 0);
-        for (const line of text) {
-          lineCount += 1;
-          void this.appendLog(logPath, line, stream);
-        }
-
-        const progress = Math.min(90, 10 + lineCount);
-        if (progress >= lastProgress + 5) {
-          lastProgress = progress;
-          void this.prisma.build
-            .update({ where: { id: buildId }, data: { progress } })
-            .catch(() => {});
-        }
-      };
-
-      child.stdout?.on("data", handleChunk("stdout"));
-      child.stderr?.on("data", handleChunk("stderr"));
-
-      child.on("close", (code) => {
-        clearTimeout(timeout);
-        resolve({ code: code ?? 1, timedOut: code === null });
-      });
-
-      child.on("error", (error) => {
-        clearTimeout(timeout);
-        void this.appendLog(logPath, `启动构建脚本失败：${error.message}`, "stderr");
-        resolve({ code: 1, timedOut: false });
-      });
+  ) {
+    const build = await this.prisma.build.findUnique({
+      where: { id: buildId },
+      select: {
+        logPath: true,
+        status: true,
+        pipeline: { select: { appId: true } }
+      }
     });
 
-    if (result.code !== 0) {
-      await this.finishBuild(
-        buildId,
-        logPath,
-        false,
-        result.code,
-        result.timedOut ? "构建超时（30 分钟）" : `构建脚本退出码 ${result.code}`
-      );
-      return;
+    if (!build) {
+      throw new NotFoundException("构建不存在");
     }
 
-    await this.appendLog(logPath, "构建脚本执行成功，开始扫描产物");
-    const artifacts = await this.collectArtifacts(build, buildId, workspace);
-    await this.appendLog(logPath, `产物扫描完成：${artifacts} 个文件入库`);
+    if (build.status !== "running") {
+      return { ok: true };
+    }
 
-    await this.finishBuild(buildId, logPath, true, 0, null);
+    const logPath =
+      build.logPath ??
+      path.join(storageRoot(), "logs", build.pipeline.appId, `${buildId}.log`);
+
+    await fs.mkdir(path.dirname(logPath), { recursive: true });
+    await fs.appendFile(logPath, "", "utf8").catch(() => {});
+
+    if (payload.logTail) {
+      await this.appendLog(logPath, "Jenkins 日志：");
+      await this.appendLog(logPath, payload.logTail);
+    }
+
+    await this.finishBuild(
+      buildId,
+      logPath,
+      payload.success,
+      payload.exitCode ?? (payload.success ? 0 : 1),
+      payload.success ? null : payload.failReason ?? "Jenkins 构建失败"
+    );
+
+    return { ok: true };
   }
 
   private async triggerName(userId: string | null): Promise<string> {
@@ -899,6 +833,8 @@ export class BuildsService implements OnModuleInit {
         actorId: build.triggeredBy
       }
     });
+
+    this.resolveBuild(buildId);
   }
 
   private async failBuild(buildId: string, reason: string) {

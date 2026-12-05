@@ -206,6 +206,15 @@ function openConflict(pipeline: Pipeline) {
   return pipeline.conflicts.find((conflict) => !conflict.resolvedAt) ?? null;
 }
 
+function conflictTargetBranch(pipeline: Pipeline): string {
+  const conflict = openConflict(pipeline);
+  if (!conflict) return "";
+  return (
+    pipeline.app.branches[conflict.stage as keyof typeof pipeline.app.branches] ??
+    conflict.stage
+  );
+}
+
 function hasStage(pipeline: Pipeline, stage: string): boolean {
   return pipeline.merges.some((merge) => merge.stage === stage && !merge.invalidatedAt);
 }
@@ -972,7 +981,18 @@ onBeforeUnmount(() => {
                     冲突文件：{{ openConflict(pipeline)?.files.join("、") }}
                   </div>
                   <div class="conflict-note">
-                    请在临时分支解决冲突并推送，然后点击「已解决冲突 · 合并」。
+                    <div>
+                      冲突分支 <code>{{ openConflict(pipeline)?.tempBranch }}</code>
+                      已基于 Feature 分支创建并推送。
+                    </div>
+                    <div>
+                      解决方式：<code>git fetch origin</code> →
+                      <code>git checkout {{ openConflict(pipeline)?.tempBranch }}</code> →
+                      <code>git merge origin/{{ conflictTargetBranch(pipeline) }}</code>，
+                      解决冲突后执行
+                      <code>git push origin {{ openConflict(pipeline)?.tempBranch }}</code>。
+                    </div>
+                    <div>完成后点击「已解决冲突 · 合并」，平台会把冲突分支合入目标分支并推送。</div>
                   </div>
                 </div>
 
@@ -1857,8 +1877,12 @@ onBeforeUnmount(() => {
 }
 
 .conflict-note {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   color: #a15c5c;
   font-size: 11px;
+  line-height: 1.6;
 }
 
 .pipe-actions {
