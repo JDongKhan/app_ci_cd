@@ -1,0 +1,48 @@
+apps/api/src/app.module.ts
+  h_7886559d21515a 7,10,19-21,29,38
+apps/api/src/builds/builds.service.ts
+  h_7886559d21515a 17,125-126,140-184,187,267
+apps/api/src/debug/debug.controller.ts
+  h_7886559d21515a 1-26
+apps/api/src/debug/debug.module.ts
+  h_7886559d21515a 1-9
+apps/api/src/debug/debug.service.ts
+  h_7886559d21515a 1-58
+apps/api/src/operations/app-operation-queue.service.ts
+  h_7886559d21515a 1-252
+apps/api/src/operations/operations.module.ts
+  h_7886559d21515a 1-9
+apps/api/src/pipelines/pipelines.module.ts
+  h_7886559d21515a 8
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 15,103-104,199-222,225-244,404-410,413-445,889
+apps/web/src/api/builds.ts
+  h_7886559d21515a 2,13-14
+apps/web/src/api/debug.ts
+  h_7886559d21515a 1-26
+apps/web/src/api/pipelines.ts
+  h_7886559d21515a 3,36-40,44-49
+apps/web/src/config/permissions.ts
+  h_7886559d21515a 161-171
+apps/web/src/layouts/AppLayout.vue
+  h_7886559d21515a 16,40
+apps/web/src/router/index.ts
+  h_7886559d21515a 131-147
+apps/web/src/types.ts
+  h_7886559d21515a 425-444,454
+apps/web/src/views/DebugView.vue
+  h_7886559d21515a 1-361
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 32-33,80-81,352-414,420,480-485,499-504,509,618-623,795-797,980-982,988,1002,1012,1022,1032,1042,1048-1053,1056-1062,1872-1884
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "d18d36a348397f37c15cb0ba6b8882826a5f3cb0",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
