@@ -1,0 +1,20 @@
+apps/web/src/components/staff/OrgChart.vue
+  h_7886559d21515a 1-107
+apps/web/src/components/staff/OrgChartNode.vue
+  h_7886559d21515a 1-215
+apps/web/src/components/staff/org-chart.types.ts
+  h_7886559d21515a 1-6
+apps/web/src/views/StaffView.vue
+  h_7886559d21515a 25,38,371,482,536-537
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "f2ef44bb9406c3a2cf0af2349b3e2522a91ffa05",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
