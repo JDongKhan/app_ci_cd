@@ -22,6 +22,7 @@ import {
   ROLE_OPTIONS
 } from "@/config/permissions";
 import { useAuthStore } from "@/stores/auth";
+import OrgChart from "@/components/staff/OrgChart.vue";
 import type { Level, Role, User } from "@/types";
 
 const auth = useAuthStore();
@@ -34,7 +35,7 @@ const filters = reactive({
 
 const users = ref<User[]>([]);
 const loading = ref(false);
-const viewMode = ref<"list" | "tree">("list");
+const viewMode = ref<"list" | "tree" | "chart">("list");
 
 const dialogVisible = ref(false);
 const dialogMode = ref<"create" | "edit">("create");
@@ -367,6 +368,7 @@ onMounted(load);
         <el-radio-group v-model="viewMode" size="small">
           <el-radio-button value="list">列表</el-radio-button>
           <el-radio-button value="tree">组织树</el-radio-button>
+          <el-radio-button value="chart">架构图</el-radio-button>
         </el-radio-group>
         <el-button type="primary" :icon="Plus" @click="openCreate">新增人员</el-button>
       </div>
@@ -477,7 +479,7 @@ onMounted(load);
       </el-table>
 
       <el-table
-        v-else
+        v-else-if="viewMode === 'tree'"
         :data="treeRows"
         :row-key="treeRowKey"
         class="staff-table"
@@ -531,6 +533,8 @@ onMounted(load);
           </template>
         </el-table-column>
       </el-table>
+
+      <OrgChart v-else :users="users" @edit="openEdit" />
     </section>
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
