@@ -17,6 +17,7 @@ import {
   ROLE_META,
   roleLevelKey
 } from "@/config/permissions";
+import PermissionGraph from "@/components/roles/PermissionGraph.vue";
 import type { EditableRole, Level, RolePermissionItem } from "@/types";
 
 type Matrix = Record<string, Record<string, boolean>>;
@@ -33,6 +34,7 @@ const loading = ref(false);
 const saving = ref(false);
 const dirty = ref(false);
 const search = ref("");
+const viewMode = ref<"matrix" | "graph">("matrix");
 
 const columns = computed<MatrixColumn[]>(() =>
   EDITABLE_ROLES.flatMap((role) =>
@@ -126,6 +128,19 @@ function toggleColumn(column: MatrixColumn, value: boolean) {
   dirty.value = true;
 }
 
+function grantPermission(columnKey: string, permissionKey: string) {
+  if (matrix[columnKey]?.[permissionKey]) return;
+  if (!matrix[columnKey]) matrix[columnKey] = {};
+  matrix[columnKey][permissionKey] = true;
+  dirty.value = true;
+}
+
+function revokePermission(columnKey: string, permissionKey: string) {
+  if (!matrix[columnKey]?.[permissionKey]) return;
+  matrix[columnKey][permissionKey] = false;
+  dirty.value = true;
+}
+
 async function save() {
   saving.value = true;
   try {
@@ -200,12 +215,18 @@ onMounted(load);
           <el-icon><Search /></el-icon>
         </template>
       </el-input>
-      <span class="muted-text">
-        共 {{ ALL_PERMISSIONS.length }} 项权限 · 已勾选 {{ totalChecked }} 项
-      </span>
+      <div class="graph-toolbar-right">
+        <el-radio-group v-model="viewMode" size="small">
+          <el-radio-button value="matrix">矩阵</el-radio-button>
+          <el-radio-button value="graph">权限图</el-radio-button>
+        </el-radio-group>
+        <span class="muted-text">
+          共 {{ ALL_PERMISSIONS.length }} 项权限 · 已勾选 {{ totalChecked }} 项
+        </span>
+      </div>
     </section>
 
-    <section v-loading="loading" class="matrix-card">
+    <section v-if="viewMode === 'matrix'" v-loading="loading" class="matrix-card">
       <div class="matrix-scroll">
         <table class="perm-table">
           <thead>
@@ -271,5 +292,23 @@ onMounted(load);
         </table>
       </div>
     </section>
+
+    <section v-else v-loading="loading" class="matrix-card">
+      <PermissionGraph
+        :matrix="matrix"
+        :search="search"
+        @grant="grantPermission"
+        @revoke="revokePermission"
+      />
+    </section>
   </div>
 </template>
+
+<style scoped>
+.graph-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+</style>

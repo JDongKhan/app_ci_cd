@@ -36,12 +36,17 @@ cd "$ROOT_DIR"
 command -v pnpm >/dev/null 2>&1 || die "未找到 pnpm，请先安装 pnpm（npm i -g pnpm）"
 command -v lsof >/dev/null 2>&1 || die "未找到 lsof，无法检测端口占用"
 
-# 已存在运行中的实例时直接提示，避免重复启动
+# 已存在运行中的实例时直接提示；若进程还在但端口未就绪，按残留状态清理后重启
 if [ -f "$PID_FILE" ] && is_running "$(cat "$PID_FILE")"; then
-  log "服务已在运行（PID $(cat "$PID_FILE")）"
-  log "Web:  http://localhost:$WEB_PORT"
-  log "API:  http://localhost:$API_PORT"
-  exit 0
+  RUNNING_PID="$(cat "$PID_FILE")"
+  if port_listening "$API_PORT" && port_listening "$WEB_PORT"; then
+    log "服务已在运行（PID ${RUNNING_PID}）"
+    log "Web:  http://localhost:$WEB_PORT"
+    log "API:  http://localhost:$API_PORT"
+    exit 0
+  fi
+  log "检测到残留进程（PID ${RUNNING_PID}），但 API/Web 端口未全部就绪，清理后重新启动"
+  bash "$ROOT_DIR/scripts/stop.sh" || true
 fi
 
 rm -f "$PID_FILE"
