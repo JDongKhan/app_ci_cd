@@ -1,0 +1,18 @@
+apps/web/src/components/roles/PermissionGraph.vue
+  h_7886559d21515a 1-708
+apps/web/src/views/RolesView.vue
+  h_7886559d21515a 20,37,131-143,218-226,229,295-303,306-314
+scripts/start.sh
+  h_7886559d21515a 39,41-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "c375977a3c9f48cf78a06aee58d08896a2de4759",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
