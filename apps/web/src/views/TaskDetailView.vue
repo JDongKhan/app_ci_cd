@@ -695,7 +695,11 @@ function buildStatusClass(status: string): string {
 function formatDuration(value: number | null): string {
   if (!value && value !== 0) return "—";
   if (value < 1000) return `${value}ms`;
-  return `${(value / 1000).toFixed(1)}s`;
+  const seconds = value / 1000;
+  if (seconds < 60) return `${seconds.toFixed(1)}s`;
+  const minutes = seconds / 60;
+  if (minutes < 60) return `${minutes.toFixed(1)}min`;
+  return `${(minutes / 60).toFixed(1)}h`;
 }
 
 async function rejectTest(pipeline: Pipeline) {

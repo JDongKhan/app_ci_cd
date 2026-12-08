@@ -104,6 +104,16 @@ function formatDateTime(value: string | null): string {
   return new Date(value).toLocaleString("zh-CN", { hour12: false });
 }
 
+function formatDuration(value: number | null): string {
+  if (!value && value !== 0) return "—";
+  if (value < 1000) return `${value}ms`;
+  const seconds = value / 1000;
+  if (seconds < 60) return `${seconds.toFixed(1)}s`;
+  const minutes = seconds / 60;
+  if (minutes < 60) return `${minutes.toFixed(1)}min`;
+  return `${(minutes / 60).toFixed(1)}h`;
+}
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -271,6 +281,10 @@ onBeforeUnmount(() => {
 
         <el-table-column label="时间" width="170">
           <template #default="{ row }">{{ formatDateTime(row.startedAt || row.createdAt) }}</template>
+        </el-table-column>
+
+        <el-table-column label="耗时" width="90">
+          <template #default="{ row }">{{ formatDuration(row.durationMs) }}</template>
         </el-table-column>
 
         <el-table-column label="" width="220" align="right">
