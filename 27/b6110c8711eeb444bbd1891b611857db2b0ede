@@ -1,0 +1,64 @@
+apps/api/package.json
+  h_7886559d21515a 17
+apps/api/src/app.module.ts
+  h_7886559d21515a 3,29
+apps/api/src/apps/apps.service.ts
+  h_7886559d21515a 21,206,213-227,266
+apps/api/src/apps/dto/app.dto.ts
+  h_7886559d21515a 41-45
+apps/api/src/artifacts/artifact-cleanup.service.ts
+  h_7886559d21515a 1-83
+apps/api/src/artifacts/artifacts.controller.ts
+  h_7886559d21515a 2,8,23-25,43-45,103-126
+apps/api/src/artifacts/artifacts.module.ts
+  h_7886559d21515a 3,5,9-10
+apps/api/src/artifacts/dto/publish.dto.ts
+  h_7886559d21515a 1-8
+apps/api/src/artifacts/market-publish.service.ts
+  h_7886559d21515a 1-308
+apps/api/src/builds/builds.controller.ts
+  h_7886559d21515a 28-37
+apps/api/src/builds/builds.service.ts
+  h_7886559d21515a 35-36,72-73,419-420,461-462,465-468,777-849,855-856,863-872,877-884,886,889,892,900,924-929,935-936
+apps/api/src/builds/strategies/build-strategy.interface.ts
+  h_7886559d21515a 11-12,17-18
+apps/api/src/builds/strategies/local-build.strategy.ts
+  h_7886559d21515a 78-82,88,94-106,129,144-148
+apps/api/src/common/action-permissions.ts
+  h_7886559d21515a 22
+apps/api/src/operations/app-operation-queue.service.ts
+  h_7886559d21515a 4,82-107
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 848-849
+apps/web/src/api/artifacts.ts
+  h_7886559d21515a 21-39,47-81
+apps/web/src/api/builds.ts
+  h_7886559d21515a 26-33
+apps/web/src/config/permissions.ts
+  h_7886559d21515a 50-51
+apps/web/src/types.ts
+  h_7886559d21515a 96,114,427
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 77,151,192,206-218,229,544-560
+apps/web/src/views/ArtifactsView.vue
+  h_7886559d21515a 3,9-10,12-14,16,18,22,40-47,141,154-253,299,341,408,410-420,445-447,474-522,582-597
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 16,79-80,384-438,749,1167-1177,1379,1381-1390,2187-2191
+pnpm-lock.yaml
+  h_7886559d21515a 48-50,629-634,906-908,1384-1386,1952-1955,2646-2649,3174-3180,3413-3414,3964-3968,4628-4629,5247-5248
+prisma/migrations/20261208090000_add_app_market_config/migration.sql
+  h_7886559d21515a 1-2
+prisma/schema.prisma
+  h_7886559d21515a 25-32,50-66,74-77,97-125,189-204,262-268,288-295,327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "27b6110c8711eeb444bbd1891b611857db2b0ede",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
