@@ -8,11 +8,14 @@ export interface BuildStrategyContext {
   complete(
     success: boolean,
     exitCode: number,
-    failReason: string | null
+    failReason: string | null,
+    status?: "success" | "failed" | "canceled"
   ): Promise<void>;
   collectArtifacts(workspace: string): Promise<number>;
   setProgress(progress: number): Promise<void>;
   updateVersion(versionName: string, versionCode: number): Promise<void>;
+  isCanceled(): boolean;
+  registerCancel(handler: () => void): void;
   buildEnv(input: {
     cwd: string;
     targetBranch: string;

@@ -25,6 +25,16 @@ export class BuildsController {
     return this.buildsService.trigger(pipelineId, user, dto);
   }
 
+  @Post("builds/:id/cancel")
+  cancel(@Param("id") id: string) {
+    return this.buildsService.cancel(id);
+  }
+
+  @Post("pipelines/:id/build/cancel")
+  cancelPipelineBuild(@Param("id") pipelineId: string) {
+    return this.buildsService.cancelByPipeline(pipelineId);
+  }
+
   @Get("tasks/:id/builds")
   listByTask(@Param("id") taskId: string) {
     return this.buildsService.listByTask(taskId);

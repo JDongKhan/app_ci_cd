@@ -22,14 +22,14 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  reportsTo       User?            @relation("UserReportsTo", fields: [reportsToId], references: [id])
-  reports         User[]           @relation("UserReportsTo")
-  devRequirements Requirement[]    @relation("RequirementDevOwner")
-  qaRequirements  Requirement[]    @relation("RequirementQaOwner")
-  pmRequirements  Requirement[]    @relation("RequirementPmOwner")
-  qaMemberOf      RequirementQaMember[]
-  tasks           Task[]           @relation("TaskOwner")
-  requirementComments RequirementComment[]
+  reportsTo              User?                 @relation("UserReportsTo", fields: [reportsToId], references: [id])
+  reports                User[]                @relation("UserReportsTo")
+  devRequirements        Requirement[]         @relation("RequirementDevOwner")
+  qaRequirements         Requirement[]         @relation("RequirementQaOwner")
+  pmRequirements         Requirement[]         @relation("RequirementPmOwner")
+  qaMemberOf             RequirementQaMember[]
+  tasks                  Task[]                @relation("TaskOwner")
+  requirementComments    RequirementComment[]
   requirementDelegations RequirementDelegate[] @relation("RequirementDelegateUser")
   grantedDelegations     RequirementDelegate[] @relation("RequirementDelegateGrantedBy")
 
@@ -47,33 +47,34 @@ model RolePermission {
 }
 
 model App {
-  id              String   @id @default(uuid())
-  name            String
-  platform        String
-  code            String
-  repo            String
-  defaultBranch   String   @default("main") @map("default_branch")
-  buildScript     String   @default("./build_app") @map("build_script")
-  artifactType    String   @map("artifact_type")
-  artifactPattern String?  @map("artifact_pattern")
-  channels        String?
-  isComponent     Boolean  @default(false) @map("is_component")
-  branchesJson    String   @map("branches_json")
-  machine         String   @default("builder-01")
-  parentAppId     String?  @map("parent_app_id")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  id               String   @id @default(uuid())
+  name             String
+  platform         String
+  code             String
+  repo             String
+  defaultBranch    String   @default("main") @map("default_branch")
+  buildScript      String   @default("./build_app") @map("build_script")
+  artifactType     String   @map("artifact_type")
+  artifactPattern  String?  @map("artifact_pattern")
+  channels         String?
+  isComponent      Boolean  @default(false) @map("is_component")
+  branchesJson     String   @map("branches_json")
+  marketConfigJson String?  @map("market_config_json")
+  machine          String   @default("builder-01")
+  parentAppId      String?  @map("parent_app_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   parentApp App?  @relation("AppChildren", fields: [parentAppId], references: [id], onDelete: SetNull)
   children  App[] @relation("AppChildren")
 
-  @@unique([name, platform])
-  @@index([parentAppId])
-  @@map("apps")
-
   pipelines       Pipeline[]
   components      AppComponent[] @relation("HostAppComponents")
   usedAsComponent AppComponent[] @relation("ComponentApps")
+
+  @@unique([name, platform])
+  @@index([parentAppId])
+  @@map("apps")
 }
 
 model AppComponent {
@@ -93,35 +94,35 @@ model AppComponent {
 }
 
 model Requirement {
-  id          String   @id @default(uuid())
-  code        String   @unique
-  title       String
-  description String?
-  devOwnerId  String   @map("dev_owner_id")
-  qaOwnerId   String   @map("qa_owner_id")
-  pmOwnerId   String   @map("pm_owner_id")
-  priority    String   @default("P1")
-  startAt     DateTime @map("start_at")
-  dueAt       DateTime @map("due_at")
-  devStartAt  DateTime? @map("dev_start_at")
-  devEndAt    DateTime? @map("dev_end_at")
-  qaStartAt   DateTime? @map("qa_start_at")
-  qaEndAt     DateTime? @map("qa_end_at")
-  devHours    Float?    @map("dev_hours")
-  qaHours     Float?    @map("qa_hours")
-  estimatedHours Float? @map("estimated_hours")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id             String    @id @default(uuid())
+  code           String    @unique
+  title          String
+  description    String?
+  devOwnerId     String    @map("dev_owner_id")
+  qaOwnerId      String    @map("qa_owner_id")
+  pmOwnerId      String    @map("pm_owner_id")
+  priority       String    @default("P1")
+  startAt        DateTime  @map("start_at")
+  dueAt          DateTime  @map("due_at")
+  devStartAt     DateTime? @map("dev_start_at")
+  devEndAt       DateTime? @map("dev_end_at")
+  qaStartAt      DateTime? @map("qa_start_at")
+  qaEndAt        DateTime? @map("qa_end_at")
+  devHours       Float?    @map("dev_hours")
+  qaHours        Float?    @map("qa_hours")
+  estimatedHours Float?    @map("estimated_hours")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  devOwner  User                  @relation("RequirementDevOwner", fields: [devOwnerId], references: [id])
-  qaOwner   User                  @relation("RequirementQaOwner", fields: [qaOwnerId], references: [id])
-  pmOwner   User                  @relation("RequirementPmOwner", fields: [pmOwnerId], references: [id])
-  qaMembers RequirementQaMember[]
-  tasks     Task[]
-  comments  RequirementComment[]
-  delegates RequirementDelegate[]
-  outgoingLinks RequirementLink[] @relation("RequirementOutgoingLinks")
-  incomingLinks RequirementLink[] @relation("RequirementIncomingLinks")
+  devOwner      User                  @relation("RequirementDevOwner", fields: [devOwnerId], references: [id])
+  qaOwner       User                  @relation("RequirementQaOwner", fields: [qaOwnerId], references: [id])
+  pmOwner       User                  @relation("RequirementPmOwner", fields: [pmOwnerId], references: [id])
+  qaMembers     RequirementQaMember[]
+  tasks         Task[]
+  comments      RequirementComment[]
+  delegates     RequirementDelegate[]
+  outgoingLinks RequirementLink[]     @relation("RequirementOutgoingLinks")
+  incomingLinks RequirementLink[]     @relation("RequirementIncomingLinks")
 
   @@map("requirements")
 }
@@ -185,22 +186,22 @@ model RequirementQaMember {
 }
 
 model Task {
-  id          String    @id @default(uuid())
-  reqId       String    @map("req_id")
-  title       String
-  description String?
-  ownerId     String    @map("owner_id")
-  priority    String    @default("P1")
-  startAt     DateTime  @map("start_at")
-  dueAt       DateTime  @map("due_at")
-  estimatedHours Float? @map("estimated_hours")
-  status      String    @default("none")
-  statusAt    DateTime? @map("status_at")
-  statusBy    String?   @map("status_by")
-  finishedAt  DateTime? @map("finished_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-  deletedAt   DateTime? @map("deleted_at")
+  id             String    @id @default(uuid())
+  reqId          String    @map("req_id")
+  title          String
+  description    String?
+  ownerId        String    @map("owner_id")
+  priority       String    @default("P1")
+  startAt        DateTime  @map("start_at")
+  dueAt          DateTime  @map("due_at")
+  estimatedHours Float?    @map("estimated_hours")
+  status         String    @default("none")
+  statusAt       DateTime? @map("status_at")
+  statusBy       String?   @map("status_by")
+  finishedAt     DateTime? @map("finished_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
 
   requirement Requirement @relation(fields: [reqId], references: [id])
   owner       User        @relation("TaskOwner", fields: [ownerId], references: [id])
@@ -258,13 +259,13 @@ model PipelineMerge {
 }
 
 model PipelineConflict {
-  id          String    @id @default(uuid())
-  pipelineId  String    @map("pipeline_id")
-  stage       String
-  tempBranch  String    @map("temp_branch")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  resolvedAt  DateTime? @map("resolved_at")
-  resolvedBy  String?   @map("resolved_by")
+  id         String    @id @default(uuid())
+  pipelineId String    @map("pipeline_id")
+  stage      String
+  tempBranch String    @map("temp_branch")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  resolvedAt DateTime? @map("resolved_at")
+  resolvedBy String?   @map("resolved_by")
 
   pipeline Pipeline               @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
   files    PipelineConflictFile[]
@@ -284,14 +285,14 @@ model PipelineConflictFile {
 }
 
 model PipelineEvent {
-  id         String   @id @default(uuid())
-  pipelineId String   @map("pipeline_id")
-  type       String
-  fromStatus String?  @map("from_status")
-  toStatus   String?  @map("to_status")
-  payloadJson String? @map("payload_json")
-  actorId    String?  @map("actor_id")
-  createdAt  DateTime @default(now()) @map("created_at")
+  id          String   @id @default(uuid())
+  pipelineId  String   @map("pipeline_id")
+  type        String
+  fromStatus  String?  @map("from_status")
+  toStatus    String?  @map("to_status")
+  payloadJson String?  @map("payload_json")
+  actorId     String?  @map("actor_id")
+  createdAt   DateTime @default(now()) @map("created_at")
 
   pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
 
@@ -323,7 +324,7 @@ model Build {
   triggeredBy  String?   @map("triggered_by")
   createdAt    DateTime  @default(now()) @map("created_at")
 
-  pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  pipeline  Pipeline   @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
   artifacts Artifact[]
 
   @@index([pipelineId])

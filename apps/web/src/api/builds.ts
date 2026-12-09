@@ -23,6 +23,14 @@ export async function listTaskBuilds(taskId: string): Promise<BuildRecord[]> {
   return data;
 }
 
+export async function cancelBuild(buildId: string): Promise<void> {
+  await http.post(`/builds/${buildId}/cancel`);
+}
+
+export async function cancelPipelineBuild(pipelineId: string): Promise<void> {
+  await http.post(`/pipelines/${pipelineId}/build/cancel`);
+}
+
 export async function fetchBuildLog(
   buildId: string,
   offset = 0

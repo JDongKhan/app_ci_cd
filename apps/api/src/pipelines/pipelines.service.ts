@@ -845,7 +845,8 @@ export class PipelinesService {
     const labels: Record<string, string> = {
       running: "打包中",
       success: "成功",
-      failed: "失败"
+      failed: "失败",
+      canceled: "已取消"
     };
 
     return {

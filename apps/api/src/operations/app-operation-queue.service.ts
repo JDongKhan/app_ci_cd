@@ -1,7 +1,7 @@
 import { Injectable, OnModuleDestroy } from "@nestjs/common";
 
 export type AppOperationType = "merge" | "resolve" | "build";
-export type AppOperationStatus = "queued" | "running" | "success" | "failed";
+export type AppOperationStatus = "queued" | "running" | "success" | "failed" | "canceled";
 
 export interface AppOperation {
   id: string;
@@ -77,6 +77,32 @@ export class AppOperationQueueService implements OnModuleDestroy {
     state.tasks.push({ record, runner });
     this.drain(appId);
     return { ...record };
+  }
+
+  /**
+   * 取消排队中的操作；已开始执行的操作需要走各自的取消逻辑。
+   */
+  cancelQueued(
+    pipelineId: string,
+    type?: AppOperationType
+  ): AppOperation | null {
+    for (const state of this.states.values()) {
+      const index = state.tasks.findIndex(
+        (task) =>
+          task.record.pipelineId === pipelineId &&
+          (!type || task.record.type === type)
+      );
+      if (index < 0) continue;
+
+      const [task] = state.tasks.splice(index, 1);
+      task.record.status = "canceled";
+      task.record.message = "已取消";
+      task.record.finishedAt = new Date().toISOString();
+      this.scheduleCleanup(task.record.id);
+      return { ...task.record };
+    }
+
+    return null;
   }
 
   /**

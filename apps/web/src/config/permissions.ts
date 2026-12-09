@@ -47,7 +47,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "components", label: "组件管理", menu: true, hash: "/components" },
       { key: "component_edit", label: "新增 / 移除组件" },
       { key: "artifacts", label: "打包产物", menu: true, hash: "/artifacts" },
-      { key: "artifact_download", label: "下载产物" }
+      { key: "artifact_download", label: "下载产物" },
+      { key: "publish_artifact", label: "发布产物到应用市场" }
     ]
   },
   {

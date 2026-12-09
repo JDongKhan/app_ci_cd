@@ -18,6 +18,7 @@ type AppRecord = {
   channels: string | null;
   isComponent: boolean;
   branchesJson: string;
+  marketConfigJson: string | null;
   machine: string;
   parentAppId?: string | null;
   createdAt: Date;
@@ -202,10 +203,26 @@ export class AppsService {
       artifactType: dto.artifactType,
       artifactPattern: dto.artifactPattern?.trim() || null,
       channels: dto.channels?.trim() || null,
+      marketConfigJson: this.normalizeMarketConfig(dto.marketConfig),
       isComponent: Boolean(dto.isComponent),
       branchesJson: JSON.stringify(this.normalizeBranches(dto.branches)),
       machine: dto.machine?.trim() || "builder-01"
     };
+  }
+
+  private normalizeMarketConfig(value?: string | null): string | null {
+    const raw = value?.trim();
+    if (!raw) return null;
+
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("not object");
+      }
+      return JSON.stringify(parsed);
+    } catch {
+      throw new BadRequestException("市场配置必须是合法的 JSON 对象");
+    }
   }
 
   private normalizeBranches(branches?: Record<string, string>): AppBranches {
@@ -246,6 +263,7 @@ export class AppsService {
       channels: app.channels,
       isComponent: app.isComponent,
       branches: this.parseBranches(app.branchesJson),
+      marketConfig: app.marketConfigJson ?? "",
       machine: app.machine,
       parentAppId: app.parentAppId ?? null,
       componentCount: componentCount ?? 0,

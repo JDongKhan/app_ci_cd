@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
+import { ScheduleModule } from "@nestjs/schedule";
 import { AppsModule } from "./apps/apps.module";
 import { ArtifactsModule } from "./artifacts/artifacts.module";
 import { AuthModule } from "./auth/auth.module";
@@ -25,6 +26,7 @@ const debugEnabled = process.env.NODE_ENV !== "production";
       isGlobal: true,
       envFilePath: ["../../.env", ".env"]
     }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     OperationsModule,
     AuthModule,

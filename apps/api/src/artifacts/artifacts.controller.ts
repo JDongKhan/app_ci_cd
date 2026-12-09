@@ -1,9 +1,11 @@
 import {
+  Body,
   Controller,
   Get,
   GoneException,
   NotFoundException,
   Param,
+  Post,
   Query,
   Res,
   UseGuards
@@ -18,6 +20,9 @@ import { PermissionsGuard } from "../common/permissions.guard";
 import { artifactsRoot } from "../common/storage";
 import { PrismaService } from "../prisma/prisma.service";
 import { BuildsService } from "../builds/builds.service";
+import { ArtifactCleanupService } from "./artifact-cleanup.service";
+import { MarketPublishService } from "./market-publish.service";
+import { PublishArtifactDto } from "./dto/publish.dto";
 
 function parseDay(value: string | undefined, endOfDay = false): Date | undefined {
   const raw = value?.trim();
@@ -35,7 +40,9 @@ function parseDay(value: string | undefined, endOfDay = false): Date | undefined
 export class ArtifactsController {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly buildsService: BuildsService
+    private readonly buildsService: BuildsService,
+    private readonly cleanupService: ArtifactCleanupService,
+    private readonly marketPublishService: MarketPublishService
   ) {}
 
   @Get()
@@ -91,6 +98,30 @@ export class ArtifactsController {
   @RequirePermissions("artifacts")
   triggerers() {
     return this.buildsService.triggerers();
+  }
+
+  @Post("cleanup")
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("artifacts")
+  cleanup() {
+    return this.cleanupService.cleanup();
+  }
+
+  @Get(":id/publish-options")
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("artifacts")
+  publishOptions(@Param("id") id: string) {
+    return this.marketPublishService.options(id);
+  }
+
+  @Post(":id/publish")
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("publish_artifact")
+  publish(@Param("id") id: string, @Body() dto: PublishArtifactDto) {
+    return this.marketPublishService.publish(id, dto.markets);
   }
 
   @Get(":id/download")

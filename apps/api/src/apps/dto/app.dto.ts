@@ -40,6 +40,11 @@ export class CreateAppDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(4000)
+  marketConfig?: string | null;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(2000)
   channels?: string | null;
 

@@ -74,6 +74,7 @@ const form = reactive({
   artifactType: "apk" as ArtifactType,
   artifactPattern: "",
   channels: "",
+  marketConfig: "",
   isComponent: false,
   machine: "builder-01",
   branches: { ...DEFAULT_BRANCHES } as AppBranches
@@ -147,6 +148,7 @@ function resetForm() {
   form.artifactType = "apk";
   form.artifactPattern = "";
   form.channels = "";
+  form.marketConfig = "";
   form.isComponent = false;
   form.machine = "builder-01";
   form.branches = { ...DEFAULT_BRANCHES };
@@ -187,6 +189,7 @@ function openEdit(app: AppRecord) {
   form.artifactType = app.artifactType;
   form.artifactPattern = app.artifactPattern ?? "";
   form.channels = app.channels ?? "";
+  form.marketConfig = app.marketConfig ?? "";
   form.isComponent = app.isComponent;
   form.machine = app.machine;
   form.branches = { ...app.branches };
@@ -200,6 +203,19 @@ async function submit() {
   const valid = await formRef.value.validate().catch(() => false);
   if (!valid) return;
 
+  const marketConfig = form.marketConfig.trim();
+  if (marketConfig) {
+    try {
+      const parsed = JSON.parse(marketConfig) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("not object");
+      }
+    } catch {
+      ElMessage.error("应用市场配置必须是合法的 JSON 对象");
+      return;
+    }
+  }
+
   const payload = {
     name: form.name.trim(),
     platform: form.platform,
@@ -210,6 +226,7 @@ async function submit() {
     artifactType: form.artifactType,
     artifactPattern: form.artifactPattern.trim() || null,
     channels: form.channels.trim() || null,
+    marketConfig: marketConfig || null,
     isComponent: form.isComponent,
     branches: { ...form.branches },
     machine: form.machine.trim() || "builder-01",
@@ -522,6 +539,23 @@ async function removeChild(child: AppRecord) {
               placeholder="多个渠道用逗号隔开，如 official,googleplay,huawei"
             />
             <span class="field-hint">打包弹窗的渠道下拉从这里读取，支持多个，逗号分隔。</span>
+          </el-form-item>
+
+          <el-form-item
+            v-if="!form.isComponent && form.platform === 'android'"
+            class="full-span"
+            label="应用市场配置"
+          >
+            <el-input
+              v-model="form.marketConfig"
+              type="textarea"
+              :rows="5"
+              placeholder='{"huawei": {"appId": "xxx"}, "xiaomi": {"appId": "xxx"}}'
+            />
+            <span class="field-hint">
+              JSON 对象，key 为市场标识（huawei / honor / xiaomi / oppo / vivo / tencent /
+              qihu360 / baidu），value 为该市场的发布配置；只校验 JSON 是否合法。
+            </span>
           </el-form-item>
 
           <el-form-item class="full-span" label="分支映射">

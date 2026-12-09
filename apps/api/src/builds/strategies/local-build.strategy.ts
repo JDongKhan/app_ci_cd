@@ -75,15 +75,34 @@ export class LocalBuildStrategy implements BuildStrategy {
 
     const result = await new Promise<{ code: number; timedOut: boolean }>(
       (resolve) => {
+        if (context.isCanceled()) {
+          resolve({ code: 130, timedOut: false });
+          return;
+        }
+
         const child = spawn("bash", ["-lc", script], { cwd, env });
 
         let lineCount = 0;
         let lastProgress = 5;
         const timeLimit = 30 * 60 * 1000;
+        let killTimer: NodeJS.Timeout | null = null;
 
         const timeout = setTimeout(() => {
           child.kill("SIGKILL");
         }, timeLimit);
+
+        context.registerCancel(() => {
+          child.kill("SIGTERM");
+          killTimer = setTimeout(() => {
+            if (child.exitCode === null) {
+              child.kill("SIGKILL");
+            }
+          }, 5000);
+        });
+
+        if (context.isCanceled()) {
+          child.kill("SIGTERM");
+        }
 
         const handleChunk = (stream: string) => (chunk: Buffer) => {
           const text = chunk
@@ -107,6 +126,7 @@ export class LocalBuildStrategy implements BuildStrategy {
 
         child.on("close", (code) => {
           clearTimeout(timeout);
+          if (killTimer) clearTimeout(killTimer);
           resolve({ code: code ?? 1, timedOut: code === null });
         });
 
@@ -120,6 +140,11 @@ export class LocalBuildStrategy implements BuildStrategy {
         });
       }
     );
+
+    if (context.isCanceled()) {
+      await context.complete(false, result.code ?? 130, "构建已取消", "canceled");
+      return;
+    }
 
     if (result.code !== 0) {
       await context.complete(

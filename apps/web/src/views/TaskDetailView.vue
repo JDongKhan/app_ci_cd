@@ -13,7 +13,7 @@ import {
   testReject,
   verifyPipeline
 } from "@/api/pipelines";
-import { listTaskBuilds, qaVerdict, triggerBuild } from "@/api/builds";
+import { cancelBuild, cancelPipelineBuild, listTaskBuilds, qaVerdict, triggerBuild } from "@/api/builds";
 import { artifactDownloadUrl } from "@/api/artifacts";
 import { getErrorMessage } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
@@ -76,6 +76,8 @@ const commitListPipeline = ref<Pipeline | null>(null);
 const commitDiffVisible = ref(false);
 const activeCommitSha = ref("");
 const activeCommitPipelineId = ref("");
+const cancelingPipelineId = ref("");
+const cancelingBuildId = ref("");
 let buildsTimer: ReturnType<typeof setInterval> | null = null;
 let operationsTimer: ReturnType<typeof setInterval> | null = null;
 const notifiedFailedOperations = new Set<string>();
@@ -377,6 +379,61 @@ function isPipelineBusy(pipeline: Pipeline): boolean {
 
 function operationLabel(operation: AppOperation | null): string {
   return operation?.status === "queued" ? "排队中" : "执行中";
+}
+
+function canCancelBuild(pipeline: Pipeline): boolean {
+  return (
+    pipeline.latestBuild?.status === "running" ||
+    activeOperation(pipeline)?.type === "build"
+  );
+}
+
+async function cancelPipelineBuildAction(pipeline: Pipeline) {
+  try {
+    await ElMessageBox.confirm(
+      `确认取消流水「${pipeline.name}」的打包任务？`,
+      "取消打包",
+      { type: "warning", confirmButtonText: "取消打包", cancelButtonText: "返回" }
+    );
+  } catch {
+    return;
+  }
+
+  cancelingPipelineId.value = pipeline.id;
+  try {
+    await cancelPipelineBuild(pipeline.id);
+    ElMessage.success("打包已取消");
+    await load();
+    await loadBuilds();
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "取消打包失败"));
+  } finally {
+    cancelingPipelineId.value = "";
+  }
+}
+
+async function cancelBuildRecord(row: BuildRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `确认取消流水「${row.pipeline.name}」正在执行的打包？`,
+      "取消打包",
+      { type: "warning", confirmButtonText: "取消打包", cancelButtonText: "返回" }
+    );
+  } catch {
+    return;
+  }
+
+  cancelingBuildId.value = row.id;
+  try {
+    await cancelBuild(row.id);
+    ElMessage.success("打包已取消");
+    await load();
+    await loadBuilds();
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "取消打包失败"));
+  } finally {
+    cancelingBuildId.value = "";
+  }
 }
 
 function refreshOperationPolling() {
@@ -689,6 +746,7 @@ function downloadArtifact(artifactId: string) {
 function buildStatusClass(status: string): string {
   if (status === "success") return "bs-success";
   if (status === "failed") return "bs-failed";
+  if (status === "canceled") return "bs-canceled";
   return "bs-running";
 }
 
@@ -1106,6 +1164,17 @@ onBeforeUnmount(() => {
                     </el-button>
                   </template>
 
+                  <el-button
+                    v-if="canCancelBuild(pipeline)"
+                    size="small"
+                    type="danger"
+                    plain
+                    :loading="cancelingPipelineId === pipeline.id"
+                    @click="cancelPipelineBuildAction(pipeline)"
+                  >
+                    取消打包
+                  </el-button>
+
                   <span v-if="isBuildRunning(pipeline)" class="stage-hint">
                     打包中 {{ pipeline.latestBuild?.progress ?? 0 }}%，请等待完成
                   </span>
@@ -1307,8 +1376,18 @@ onBeforeUnmount(() => {
                 <template #default="{ row }">{{ row.startedAt ? formatDateTime(row.startedAt) : "排队中" }}</template>
               </el-table-column>
 
-              <el-table-column label="" width="150" align="right">
+              <el-table-column label="" width="230" align="right">
                 <template #default="{ row }">
+                  <el-button
+                    v-if="row.status === 'running'"
+                    size="small"
+                    type="danger"
+                    plain
+                    :loading="cancelingBuildId === row.id"
+                    @click="cancelBuildRecord(row)"
+                  >
+                    取消
+                  </el-button>
                   <el-button
                     v-if="row.artifacts.length"
                     size="small"
@@ -2103,6 +2182,11 @@ onBeforeUnmount(() => {
 .bs-failed {
   background: #fdecec;
   color: #b91c1c;
+}
+
+.bs-canceled {
+  background: #f1f5f9;
+  color: #64748b;
 }
 
 .build-progress {

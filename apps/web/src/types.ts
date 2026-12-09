@@ -93,6 +93,7 @@ export interface AppRecord {
   channels: string | null;
   isComponent: boolean;
   branches: AppBranches;
+  marketConfig: string;
   machine: string;
   parentAppId: string | null;
   componentCount: number;
@@ -110,6 +111,7 @@ export interface AppPayload {
   artifactType: ArtifactType;
   artifactPattern?: string | null;
   channels?: string | null;
+  marketConfig?: string | null;
   isComponent?: boolean;
   branches?: Partial<AppBranches>;
   machine?: string;
@@ -422,7 +424,7 @@ export interface PipelineEvent {
   createdAt: string;
 }
 
-export type AppOperationStatus = "queued" | "running" | "success" | "failed";
+export type AppOperationStatus = "queued" | "running" | "success" | "failed" | "canceled";
 
 export interface AppOperation {
   id: string;

@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh } from "@element-plus/icons-vue";
 import QRCode from "qrcode";
 import { listApps } from "@/api/apps";
 import {
   artifactDownloadUrl,
+  cleanupArtifacts,
+  getPublishOptions,
   listArtifactTriggerers,
-  listArtifactsPage
+  listArtifactsPage,
+  publishArtifact,
+  type PublishOptions
 } from "@/api/artifacts";
+import { cancelBuild } from "@/api/builds";
 import { getErrorMessage } from "@/api/http";
+import { useAuthStore } from "@/stores/auth";
 import BuildLogDialog from "@/components/builds/BuildLogDialog.vue";
 import type { AppRecord, BuildRecord } from "@/types";
 
+const auth = useAuthStore();
 const builds = ref<BuildRecord[]>([]);
 const apps = ref<AppRecord[]>([]);
 const triggerers = ref<{ id: string; name: string }[]>([]);
@@ -30,6 +37,14 @@ const page = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
 const stats = ref({ success: 0, running: 0, failed: 0 });
+const cleaning = ref(false);
+const cancelingId = ref("");
+const publishVisible = ref(false);
+const publishLoading = ref(false);
+const publishSubmitting = ref(false);
+const publishOptions = ref<PublishOptions | null>(null);
+const publishTarget = ref<BuildRecord | null>(null);
+const selectedMarkets = ref<string[]>([]);
 let timer: ReturnType<typeof setInterval> | null = null;
 
 async function loadOptions() {
@@ -123,6 +138,7 @@ function formatSize(bytes: number): string {
 function buildStatusClass(status: string): string {
   if (status === "success") return "bs-success";
   if (status === "failed") return "bs-failed";
+  if (status === "canceled") return "bs-canceled";
   return "bs-running";
 }
 
@@ -133,6 +149,106 @@ function openLog(build: BuildRecord) {
 
 function download(artifactId: string) {
   window.open(artifactDownloadUrl(artifactId), "_blank");
+}
+
+function canPublish(row: BuildRecord): boolean {
+  return (
+    row.status === "success" &&
+    row.stage === "release" &&
+    row.pipeline.app.platform === "android" &&
+    row.artifacts.some((artifact) => artifact.type === "apk") &&
+    auth.hasPermission("publish_artifact")
+  );
+}
+
+async function openPublish(row: BuildRecord) {
+  const artifact = row.artifacts.find((item) => item.type === "apk");
+  if (!artifact) return;
+
+  publishTarget.value = row;
+  publishOptions.value = null;
+  selectedMarkets.value = [];
+  publishVisible.value = true;
+  publishLoading.value = true;
+
+  try {
+    const options = await getPublishOptions(artifact.id);
+    publishOptions.value = options;
+    selectedMarkets.value = options.markets.map((market) => market.key);
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "加载应用市场配置失败"));
+    publishVisible.value = false;
+  } finally {
+    publishLoading.value = false;
+  }
+}
+
+async function submitPublish() {
+  const artifact = publishTarget.value?.artifacts.find((item) => item.type === "apk");
+  if (!artifact || selectedMarkets.value.length === 0) return;
+
+  publishSubmitting.value = true;
+  try {
+    const result = await publishArtifact(artifact.id, selectedMarkets.value);
+    ElMessage.success(
+      `已发起发布：${result.items.map((item) => item.marketName).join("、")}`
+    );
+    publishVisible.value = false;
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "发布产物失败"));
+  } finally {
+    publishSubmitting.value = false;
+  }
+}
+
+async function cancelRunning(row: BuildRecord) {
+  try {
+    await ElMessageBox.confirm(
+      `确认取消流水「${row.pipeline.name}」正在执行的打包？`,
+      "取消打包",
+      { type: "warning", confirmButtonText: "取消打包", cancelButtonText: "返回" }
+    );
+  } catch {
+    return;
+  }
+
+  cancelingId.value = row.id;
+  try {
+    await cancelBuild(row.id);
+    ElMessage.success("打包已取消");
+    await load();
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "取消打包失败"));
+  } finally {
+    cancelingId.value = "";
+  }
+}
+
+async function cleanupExpired() {
+  try {
+    await ElMessageBox.confirm(
+      "将清理超过 100 天的制品文件，数据库记录会保留。确认继续？",
+      "清理过期制品",
+      { type: "warning", confirmButtonText: "清理", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+
+  cleaning.value = true;
+  try {
+    const result = await cleanupArtifacts();
+    ElMessage.success(
+      result.deleted > 0
+        ? `已清理 ${result.deleted} 个超过 ${result.retentionDays} 天的制品`
+        : "没有需要清理的制品"
+    );
+    await load();
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "清理制品失败"));
+  } finally {
+    cleaning.value = false;
+  }
 }
 
 async function ensureQrCode(artifactId: string) {
@@ -180,6 +296,7 @@ onBeforeUnmount(() => {
         <el-option label="已入库" value="success" />
         <el-option label="打包中" value="running" />
         <el-option label="失败" value="failed" />
+        <el-option label="已取消" value="canceled" />
       </el-select>
       <el-select
         v-model="filters.appId"
@@ -221,6 +338,7 @@ onBeforeUnmount(() => {
         @change="search"
       />
       <el-button @click="resetFilters">重置</el-button>
+      <el-button :loading="cleaning" @click="cleanupExpired">清理过期制品</el-button>
       <span class="muted-text">
         已入库 {{ stats.success }} · 打包中 {{ stats.running }} · 失败 {{ stats.failed }}
       </span>
@@ -287,9 +405,19 @@ onBeforeUnmount(() => {
           <template #default="{ row }">{{ formatDuration(row.durationMs) }}</template>
         </el-table-column>
 
-        <el-table-column label="" width="220" align="right">
+        <el-table-column label="" width="300" align="right">
           <template #default="{ row }">
-            <template v-if="row.artifacts.length">
+            <el-button
+              v-if="row.status === 'running'"
+              size="small"
+              type="danger"
+              plain
+              :loading="cancelingId === row.id"
+              @click="cancelRunning(row)"
+            >
+              取消
+            </el-button>
+            <template v-else-if="row.artifacts.length">
               <el-button size="small" type="primary" @click="download(row.artifacts[0].id)">
                 下载
               </el-button>
@@ -314,6 +442,9 @@ onBeforeUnmount(() => {
                 </div>
               </el-popover>
             </template>
+            <el-button v-if="canPublish(row)" size="small" type="success" @click="openPublish(row)">
+              发布
+            </el-button>
             <el-button size="small" @click="openLog(row)">日志</el-button>
           </template>
         </el-table-column>
@@ -340,6 +471,55 @@ onBeforeUnmount(() => {
     </section>
 
     <BuildLogDialog v-model="logVisible" :build="activeBuild" />
+
+    <el-dialog
+      v-model="publishVisible"
+      title="发布到应用市场"
+      width="480px"
+      append-to-body
+      destroy-on-close
+    >
+      <div v-loading="publishLoading" class="publish-body">
+        <template v-if="publishOptions">
+          <p class="muted-text">
+            {{ publishOptions.appName }} · {{ publishTarget?.versionName || "—" }} ·
+            #{{ publishTarget?.buildNumber }}
+          </p>
+          <el-alert
+            v-if="!publishOptions.publishable"
+            :title="publishOptions.reason || '当前产物不可发布'"
+            type="warning"
+            :closable="false"
+            show-icon
+          />
+          <template v-else>
+            <el-checkbox-group v-model="selectedMarkets" class="market-list">
+              <el-checkbox
+                v-for="market in publishOptions.markets"
+                :key="market.key"
+                :value="market.key"
+              >
+                {{ market.name }}
+              </el-checkbox>
+            </el-checkbox-group>
+            <p v-if="!publishOptions.markets.length" class="muted-text">
+              该应用还没有配置任何应用市场，请先在应用配置里填写市场 JSON。
+            </p>
+          </template>
+        </template>
+      </div>
+      <template #footer>
+        <el-button @click="publishVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :disabled="!publishOptions?.publishable || selectedMarkets.length === 0"
+          :loading="publishSubmitting"
+          @click="submitPublish"
+        >
+          确认发布
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -397,6 +577,22 @@ onBeforeUnmount(() => {
 .bs-failed {
   background: #fdecec;
   color: #b91c1c;
+}
+
+.bs-canceled {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.publish-body {
+  min-height: 60px;
+}
+
+.market-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .artifact-line {

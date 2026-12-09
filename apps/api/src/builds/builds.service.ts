@@ -32,7 +32,8 @@ const STAGE_LABELS: Record<string, string> = {
 const BUILD_STATUS_LABELS: Record<string, string> = {
   running: "打包中",
   success: "成功",
-  failed: "失败"
+  failed: "失败",
+  canceled: "已取消"
 };
 
 const MIME_TYPES: Record<string, string> = {
@@ -68,6 +69,8 @@ export class BuildsService implements OnModuleInit {
     string,
     { promise: Promise<void>; resolve: () => void }
   >();
+  private readonly cancelHandlers = new Map<string, () => void>();
+  private readonly canceledBuilds = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -413,6 +416,8 @@ export class BuildsService implements OnModuleInit {
 
   private resolveBuild(buildId: string) {
     const entry = this.buildCompletions.get(buildId);
+    this.cancelHandlers.delete(buildId);
+    this.canceledBuilds.delete(buildId);
     if (!entry) return;
     this.buildCompletions.delete(buildId);
     entry.resolve();
@@ -453,10 +458,14 @@ export class BuildsService implements OnModuleInit {
       logPath,
       appendLog: (message, stream = "stdout") =>
         this.appendLog(logPath, message, stream),
-      complete: (success, exitCode, failReason) =>
-        this.finishBuild(buildId, logPath, success, exitCode, failReason),
+      complete: (success, exitCode, failReason, status) =>
+        this.finishBuild(buildId, logPath, success, exitCode, failReason, status),
       collectArtifacts: (workspace) =>
         this.collectArtifacts(build, buildId, workspace),
+      isCanceled: () => this.canceledBuilds.has(buildId),
+      registerCancel: (handler) => {
+        this.cancelHandlers.set(buildId, handler);
+      },
       setProgress: (progress) =>
         this.prisma.build
           .update({ where: { id: buildId }, data: { progress } })
@@ -765,32 +774,122 @@ export class BuildsService implements OnModuleInit {
     return name;
   }
 
+  async cancel(buildId: string) {
+    const build = await this.prisma.build.findUnique({ where: { id: buildId } });
+
+    if (!build) {
+      throw new NotFoundException("构建不存在");
+    }
+    if (build.status !== "running") {
+      throw new BadRequestException("只有打包中的构建可以取消");
+    }
+
+    await this.cancelRunningBuild(build);
+    return { ok: true, canceled: "running" as const };
+  }
+
+  async cancelByPipeline(pipelineId: string) {
+    const build = await this.prisma.build.findFirst({
+      where: { pipelineId, status: "running" },
+      orderBy: { createdAt: "desc" }
+    });
+
+    if (build) {
+      await this.cancelRunningBuild(build);
+      return { ok: true, canceled: "running" as const };
+    }
+
+    const queued = this.operationQueue.cancelQueued(pipelineId, "build");
+    if (queued) {
+      return { ok: true, canceled: "queued" as const, operation: queued };
+    }
+
+    throw new BadRequestException("该流水没有可取消的打包任务");
+  }
+
+  private async cancelRunningBuild(build: {
+    id: string;
+    startedAt: Date | null;
+    logPath: string | null;
+  }) {
+    this.canceledBuilds.add(build.id);
+
+    // 本地构建已启动：通知策略终止子进程，由策略回调完成取消落库
+    const handler = this.cancelHandlers.get(build.id);
+    if (handler) {
+      handler();
+      return;
+    }
+
+    // 尚未启动子进程或 Jenkins 模式：直接落库并释放队列
+    const finishedAt = new Date();
+    await this.prisma.build
+      .update({
+        where: { id: build.id },
+        data: {
+          status: "canceled",
+          finishedAt,
+          durationMs: build.startedAt
+            ? finishedAt.getTime() - build.startedAt.getTime()
+            : null,
+          exitCode: 130,
+          failReason: "构建已取消"
+        }
+      })
+      .catch(() => undefined);
+
+    if (build.logPath) {
+      await this.appendLog(build.logPath, "构建已取消", "stderr").catch(
+        () => undefined
+      );
+    }
+
+    this.resolveBuild(build.id);
+  }
+
   private async finishBuild(
     buildId: string,
     logPath: string,
     success: boolean,
     exitCode: number,
-    failReason: string | null
+    failReason: string | null,
+    status: "success" | "failed" | "canceled" = success ? "success" : "failed"
   ) {
     const build = await this.prisma.build.findUnique({
       where: { id: buildId },
       include: this.buildInclude()
     });
 
-    if (!build) return;
+    if (!build) {
+      this.resolveBuild(buildId);
+      return;
+    }
+
+    // 已取消或已结束时不再被后续回调覆盖
+    if (build.status !== "running") {
+      this.resolveBuild(buildId);
+      return;
+    }
 
     const finishedAt = new Date();
     const startedAt = build.startedAt ?? finishedAt;
     const durationMs = finishedAt.getTime() - startedAt.getTime();
+    const finalStatus = status ?? (success ? "success" : "failed");
 
+    const finalMessage =
+      finalStatus === "canceled"
+        ? "构建已取消"
+        : success
+          ? "构建成功"
+          : `构建失败：${failReason ?? "未知原因"}`;
+
+    await this.appendLog(logPath, finalMessage, success ? "stdout" : "stderr");
     await this.appendLog(
       logPath,
-      success ? "构建成功" : `构建失败：${failReason ?? "未知原因"}`,
-      success ? "stdout" : "stderr"
+      `退出码 ${exitCode} · 耗时 ${durationMs}ms`
     );
-    await this.appendLog(logPath, `退出码 ${exitCode} · 耗时 ${durationMs}ms`);
 
-    const finalContent = await fs.readFile(logPath, "utf8");
+    const finalContent = await fs.readFile(logPath, "utf8").catch(() => "");
     const finalSize = Buffer.byteLength(finalContent, "utf8");
     const finalLines = finalContent.split("\n");
     const tail = finalLines.slice(-200).join("\n");
@@ -798,7 +897,7 @@ export class BuildsService implements OnModuleInit {
     await this.prisma.build.update({
       where: { id: buildId },
       data: {
-        status: success ? "success" : "failed",
+        status: finalStatus,
         progress: success ? 100 : build.progress,
         finishedAt,
         durationMs,
@@ -822,13 +921,19 @@ export class BuildsService implements OnModuleInit {
     await this.prisma.pipelineEvent.create({
       data: {
         pipelineId: pipeline.id,
-        type: success ? "build_succeeded" : "build_failed",
+        type:
+          finalStatus === "canceled"
+            ? "build_canceled"
+            : success
+              ? "build_succeeded"
+              : "build_failed",
         toStatus: success && build.stage === "qa" ? "dev_built" : undefined,
         payloadJson: JSON.stringify({
           stage: build.stage,
           buildId,
           exitCode,
-          failReason
+          failReason,
+          status: finalStatus
         }),
         actorId: build.triggeredBy
       }

@@ -19,6 +19,7 @@ export const ACTION_ROLES: Record<string, readonly Role[]> = {
   merge_master: ["qa"],
   accept: ["qa"],
   artifact_download: ["dev", "qa", "pm"],
+  publish_artifact: ["pm"],
   task_delete: ["admin"],
   component_edit: ["admin", "dev"]
 };
