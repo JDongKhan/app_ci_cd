@@ -26,6 +26,10 @@ export function artifactsRoot(): string {
   return path.join(storageRoot(), "artifacts");
 }
 
+export function filesRoot(): string {
+  return path.join(storageRoot(), "files");
+}
+
 export function workspaceRoot(): string {
   return envRoot("WORKSPACE_ROOT") ?? path.join(projectRoot(), "workspace");
 }

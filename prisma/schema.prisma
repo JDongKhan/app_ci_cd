@@ -354,6 +354,34 @@ model Artifact {
   @@map("artifacts")
 }
 
+model FileFolder {
+  id         String   @id @default(uuid())
+  name       String
+  parentPath String   @default("") @map("parent_path")
+  path       String   @unique
+  createdBy  String?  @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("file_folders")
+}
+
+model FileAsset {
+  id               String    @id @default(uuid())
+  folderPath       String    @default("") @map("folder_path")
+  originalName     String    @map("original_name")
+  storedName       String    @map("stored_name")
+  mimeType         String    @map("mime_type")
+  sizeBytes        Int       @map("size_bytes")
+  uploaderId       String?   @map("uploader_id")
+  uploaderName     String    @map("uploader_name")
+  downloadCount    Int       @default(0) @map("download_count")
+  lastDownloadedAt DateTime? @map("last_downloaded_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@index([folderPath])
+  @@map("file_assets")
+}
+
 model AuditLog {
   id           String   @id @default(uuid())
   actorId      String?  @map("actor_id")

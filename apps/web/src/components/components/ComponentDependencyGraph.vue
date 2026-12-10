@@ -1092,7 +1092,7 @@ async function saveGraph() {
 }
 
 .graph-node.unlinked {
-  stroke: #f59e0b;
+  stroke: #b7791f;
   stroke-dasharray: 5 4;
 }
 

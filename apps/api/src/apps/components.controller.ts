@@ -20,6 +20,7 @@ import {
   AddComponentWithDependenciesDto,
   AddComponentsDto,
   SaveComponentGraphDto,
+  SyncComponentDependenciesDto,
   UpdateComponentDependenciesDto,
   UpdateComponentVersionDto
 } from "./dto/component.dto";
@@ -43,6 +44,11 @@ export class PublicComponentsController {
   @Post("version")
   updateVersion(@Body() dto: UpdateComponentVersionDto) {
     return this.componentsService.updateVersion(dto);
+  }
+
+  @Post("dependencies")
+  syncDependencies(@Body() dto: SyncComponentDependenciesDto) {
+    return this.componentsService.syncDependencies(dto);
   }
 }
 

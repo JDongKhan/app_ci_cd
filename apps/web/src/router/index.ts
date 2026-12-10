@@ -7,6 +7,7 @@ import RolesView from "@/views/RolesView.vue";
 import StaffView from "@/views/StaffView.vue";
 import AppsView from "@/views/AppsView.vue";
 import ComponentsView from "@/views/ComponentsView.vue";
+import FilesView from "@/views/FilesView.vue";
 import ArtifactsView from "@/views/ArtifactsView.vue";
 import LogsView from "@/views/LogsView.vue";
 import BoardView from "@/views/BoardView.vue";
@@ -84,6 +85,12 @@ const router = createRouter({
           name: "components",
           component: ComponentsView,
           meta: { title: "组件管理", description: "应用依赖的组件与版本", permission: "components" }
+        },
+        {
+          path: "files",
+          name: "files",
+          component: FilesView,
+          meta: { title: "文件上传", description: "按目录上传、下载与删除文件", permission: "files" }
         },
         {
           path: "artifacts",

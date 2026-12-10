@@ -1,10 +1,12 @@
+import { Type } from "class-transformer";
 import {
   ArrayNotEmpty,
   IsArray,
   IsOptional,
   IsString,
   MaxLength,
-  MinLength
+  MinLength,
+  ValidateNested
 } from "class-validator";
 
 export class AddComponentsDto {
@@ -40,6 +42,32 @@ export class SaveComponentGraphDto {
   @IsOptional()
   @IsArray()
   removeEdges?: { source: string; target: string }[];
+}
+
+// 以下 code 均为应用配置里的「项目标识」，不是代码仓库里的包名
+export class SyncComponentDependencyDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  componentCode: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  dependencyCodes?: string[];
+}
+
+export class SyncComponentDependenciesDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  appCode: string;
+
+  @IsArray()
+  @ArrayNotEmpty()
+  @ValidateNested({ each: true })
+  @Type(() => SyncComponentDependencyDto)
+  components: SyncComponentDependencyDto[];
 }
 
 export class UpdateComponentVersionDto {

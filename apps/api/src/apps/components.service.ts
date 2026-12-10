@@ -13,6 +13,7 @@ import {
   AddComponentWithDependenciesDto,
   AddComponentsDto,
   SaveComponentGraphDto,
+  SyncComponentDependenciesDto,
   UpdateComponentVersionDto
 } from "./dto/component.dto";
 
@@ -810,6 +811,134 @@ export class ComponentsService {
       version: updated.version,
       component: updated.componentApp
     };
+  }
+
+  // 供项目脚本调用：按项目标识同步组件及其依赖，只新增/更新关系，不删除未声明的关系
+  async syncDependencies(dto: SyncComponentDependenciesDto) {
+    const appCode = dto.appCode.trim();
+    const app = await this.prisma.app.findFirst({
+      where: { code: appCode },
+      orderBy: { createdAt: "asc" }
+    });
+    if (!app) {
+      throw new NotFoundException(`应用不存在：${appCode}`);
+    }
+    if (app.isComponent) {
+      throw new BadRequestException("appCode 对应的应用是组件，不能作为宿主应用同步依赖");
+    }
+
+    // 同名组件声明合并；自身与宿主应用标识不纳入依赖
+    const declarations = new Map<string, Set<string>>();
+    for (const item of dto.components) {
+      const code = item.componentCode.trim();
+      if (!code || code === app.code) continue;
+      const deps = declarations.get(code) ?? new Set<string>();
+      for (const dependencyCode of item.dependencyCodes ?? []) {
+        const depCode = dependencyCode.trim();
+        if (depCode && depCode !== code && depCode !== app.code) {
+          deps.add(depCode);
+        }
+      }
+      declarations.set(code, deps);
+    }
+
+    const codes = Array.from(
+      new Set([
+        ...declarations.keys(),
+        ...Array.from(declarations.values()).flatMap((deps) => Array.from(deps))
+      ])
+    );
+    const related = await this.prisma.app.findMany({
+      where: { code: { in: codes }, isComponent: true },
+      orderBy: { createdAt: "asc" }
+    });
+    const componentByCode = new Map<string, (typeof related)[number]>();
+    const componentById = new Map<string, (typeof related)[number]>();
+    for (const row of related) {
+      componentById.set(row.id, row);
+      if (!componentByCode.has(row.code)) {
+        componentByCode.set(row.code, row);
+      }
+    }
+
+    // 未在平台注册为组件的包直接跳过，由响应告知调用方
+    const skipped = new Set<string>();
+    const edges: { appId: string; componentAppId: string }[] = [];
+    for (const [code, depCodes] of declarations) {
+      const component = componentByCode.get(code);
+      if (!component) {
+        skipped.add(code);
+        for (const depCode of depCodes) {
+          if (!componentByCode.has(depCode)) {
+            skipped.add(depCode);
+          }
+        }
+        continue;
+      }
+
+      edges.push({ appId: app.id, componentAppId: component.id });
+      for (const depCode of depCodes) {
+        const dep = componentByCode.get(depCode);
+        if (!dep) {
+          skipped.add(depCode);
+          continue;
+        }
+        edges.push({ appId: component.id, componentAppId: dep.id });
+      }
+    }
+
+    const existingRows = await this.prisma.appComponent.findMany({
+      select: { appId: true, componentAppId: true }
+    });
+    const existingKeys = new Set(
+      existingRows.map((row) => `${row.appId}|${row.componentAppId}`)
+    );
+    const toCreate: { appId: string; componentAppId: string }[] = [];
+    for (const edge of edges) {
+      const key = `${edge.appId}|${edge.componentAppId}`;
+      if (existingKeys.has(key)) continue;
+      existingKeys.add(key);
+      toCreate.push(edge);
+    }
+
+    this.assertAcyclic([
+      ...existingRows.map((row) => ({
+        appId: row.appId,
+        componentAppId: row.componentAppId
+      })),
+      ...toCreate
+    ]);
+
+    const createRows: {
+      appId: string;
+      componentAppId: string;
+      version: string;
+    }[] = [];
+    for (const edge of toCreate) {
+      const component = componentById.get(edge.componentAppId);
+      if (!component) continue;
+      const version = await this.readVersion(
+        component.id,
+        component.repo,
+        component.defaultBranch
+      );
+      createRows.push({
+        appId: edge.appId,
+        componentAppId: edge.componentAppId,
+        version: version ?? "—"
+      });
+    }
+
+    if (createRows.length) {
+      await this.prisma.$transaction(async (tx) => {
+        for (const row of createRows) {
+          await tx.appComponent.create({ data: row });
+        }
+      });
+    }
+
+    const result = await this.byCode(app.code);
+    return { ...result, added: createRows.length, skipped: Array.from(skipped) };
   }
 
   // 组件之间也允许互相依赖，但不能形成环

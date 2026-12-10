@@ -252,15 +252,15 @@ onMounted(load);
 }
 
 .col-ready .col-name::before {
-  background: #8b5cf6;
+  background: #1e5fd0;
 }
 
 .col-testing .col-name::before {
-  background: #0d9488;
+  background: #1f9d6b;
 }
 
 .col-release .col-name::before {
-  background: #f59e0b;
+  background: #b7791f;
 }
 
 .col-overdue .col-name::before {
@@ -268,13 +268,13 @@ onMounted(load);
 }
 
 .col-done .col-name::before {
-  background: #22c55e;
+  background: #1f9d6b;
 }
 
 .col-count {
   padding: 1px 7px;
   border-radius: 5px;
-  background: #f4f6f9;
+  background: #f7f9fc;
   color: var(--muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -351,7 +351,7 @@ onMounted(load);
 }
 
 .sd.on {
-  background: #22c55e;
+  background: #1f9d6b;
 }
 
 .card-foot {

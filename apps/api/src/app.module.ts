@@ -6,6 +6,7 @@ import { ArtifactsModule } from "./artifacts/artifacts.module";
 import { AuthModule } from "./auth/auth.module";
 import { BuildsModule } from "./builds/builds.module";
 import { DebugModule } from "./debug/debug.module";
+import { FilesModule } from "./files/files.module";
 import { HealthController } from "./health/health.controller";
 import { LogsModule } from "./logs/logs.module";
 import { OperationsModule } from "./operations/operations.module";
@@ -39,6 +40,7 @@ const debugEnabled = process.env.NODE_ENV !== "production";
     BuildsModule,
     ...(debugEnabled ? [DebugModule] : []),
     ArtifactsModule,
+    FilesModule,
     LogsModule,
     TeamModule
   ],

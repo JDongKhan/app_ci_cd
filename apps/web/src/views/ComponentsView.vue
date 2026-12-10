@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Document, Plus, Refresh } from "@element-plus/icons-vue";
+import { Connection, Document, Plus, Refresh } from "@element-plus/icons-vue";
 import { listApps } from "@/api/apps";
 import {
   addAppComponentWithDependencies,
@@ -40,6 +40,7 @@ const addLoading = ref(false);
 const submitting = ref(false);
 
 const apiVisible = ref(false);
+const accessVisible = ref(false);
 
 const depVisible = ref(false);
 const depRow = ref<AppComponentRecord | null>(null);
@@ -132,6 +133,36 @@ const versionResponseSample = computed(() => {
     2
   );
 });
+
+const dependencySyncSample = computed(() =>
+  JSON.stringify(
+    {
+      appCode: selectedApp.value?.code ?? "com.travel.overseas.app",
+      components: [
+        { componentCode: "com.travel.home", dependencyCodes: ["com.travel.foundation"] },
+        { componentCode: "com.travel.foundation", dependencyCodes: [] }
+      ]
+    },
+    null,
+    2
+  )
+);
+
+const syncScript = computed(() => `#!/usr/bin/env bash
+# 组件标识由各项目自行提供，这里直接按项目标识提交依赖
+set -euo pipefail
+
+API_URL="\${SHIPFLOW_URL:?请设置 SHIPFLOW_URL，例如 https://shipflow.example.com}"
+
+curl -fsS -X POST "$API_URL/api/components/dependencies" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "appCode": "${selectedApp.value?.code ?? "com.travel.overseas.app"}",
+    "components": [
+      { "componentCode": "com.travel.home", "dependencyCodes": ["com.travel.foundation"] },
+      { "componentCode": "com.travel.foundation", "dependencyCodes": [] }
+    ]
+  }'`);
 
 function formatDateTime(value: string): string {
   if (!value) return "—";
@@ -371,6 +402,7 @@ onMounted(loadApps);
         </p>
       </div>
       <div class="head-actions">
+        <el-button :icon="Connection" @click="accessVisible = true">接入</el-button>
         <el-button :icon="Document" @click="apiVisible = true">获取版本接口</el-button>
         <el-button v-permission:disable="'component_edit'" type="primary" :icon="Plus" @click="openAdd">
           新增组件
@@ -578,6 +610,29 @@ onMounted(loadApps);
       </template>
     </el-dialog>
 
+    <el-dialog v-model="accessVisible" title="组件依赖接入" width="760px">
+      <p class="api-hint">
+        在项目仓库里执行一次脚本，即可把项目中各组件的依赖同步到平台。接口无需登录，按应用标识匹配应用；
+        重复执行只新增/更新依赖，不会删除页面上已有的其他关系。
+      </p>
+
+      <p class="api-hint api-hint-gap">接口：</p>
+      <pre class="api-code">POST /api/components/dependencies
+Content-Type: application/json
+
+{{ dependencySyncSample }}</pre>
+      <p class="api-hint">
+        componentCode 与 dependencyCodes 都是组件的「项目标识」（应用配置里的 code，如 com.travel.home），
+        不是 pubspec 包名；未在平台注册的标识会被跳过，并出现在响应的 skipped 中。
+      </p>
+
+      <p class="api-hint api-hint-gap">脚本示例（组件标识由各项目自行提供）：</p>
+      <pre class="api-code script-code">{{ syncScript }}</pre>
+      <p class="api-hint">
+        执行后返回当前应用的组件树与本次新增数量（added），可在组件列表或依赖图里确认结果。
+      </p>
+    </el-dialog>
+
     <el-dialog v-model="apiVisible" title="获取组件版本" width="600px">
       <p class="api-hint">构建脚本按应用标识拉取组件列表与版本：</p>
       <pre class="api-code">GET /api/components?appCode={{ selectedApp?.code || "{应用标识}" }}</pre>
@@ -705,5 +760,9 @@ Content-Type: application/json
   word-break: break-all;
   max-height: 240px;
   overflow: auto;
+}
+
+.script-code {
+  max-height: 320px;
 }
 </style>

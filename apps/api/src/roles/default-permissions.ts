@@ -10,6 +10,7 @@ export const DEFAULT_PERMISSIONS: Record<string, string[]> = {
     "components",
     "component_edit",
     "artifacts",
+    "files",
     "spec",
     "pipe_create",
     "merge_qa",
@@ -40,6 +41,7 @@ export const DEFAULT_PERMISSIONS: Record<string, string[]> = {
     "apps",
     "app_edit",
     "artifacts",
+    "files",
     "spec",
     "req_member",
     "test_run",
@@ -53,5 +55,5 @@ export const DEFAULT_PERMISSIONS: Record<string, string[]> = {
   ],
   "pm/l1": ["home", "reqs", "spec", "req_create"],
   "pm/l2": ["home", "reqs", "board", "artifacts", "spec", "req_create"],
-  "pm/l3": ["home", "reqs", "board", "artifacts", "spec", "req_create", "artifact_download"]
+  "pm/l3": ["home", "reqs", "board", "artifacts", "files", "spec", "req_create", "artifact_download"]
 };

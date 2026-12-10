@@ -46,6 +46,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "app_edit", label: "新建 / 编辑应用" },
       { key: "components", label: "组件管理", menu: true, hash: "/components" },
       { key: "component_edit", label: "新增 / 移除组件" },
+      { key: "files", label: "文件上传", menu: true, hash: "/files" },
       { key: "artifacts", label: "打包产物", menu: true, hash: "/artifacts" },
       { key: "artifact_download", label: "下载产物" },
       { key: "publish_artifact", label: "发布产物到应用市场" }
@@ -149,6 +150,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { key: "apps", label: "应用配置", route: "/apps", description: "仓库、分支、构建脚本与产物配置" },
       { key: "components", label: "组件管理", route: "/components", description: "应用依赖的组件与版本" },
+      { key: "files", label: "文件上传", route: "/files", description: "按目录上传、下载与删除文件" },
       { key: "artifacts", label: "打包产物", route: "/artifacts", description: "已入库、打包中与失败的构建" }
     ]
   },
