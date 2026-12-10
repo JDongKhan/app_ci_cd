@@ -256,7 +256,7 @@ onBeforeUnmount(stopPolling);
   padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #ffffff;
+  background: var(--panel-solid);
 }
 
 .debug-app-head {
@@ -337,9 +337,9 @@ onBeforeUnmount(stopPolling);
 }
 
 .status-running {
-  border: 1px solid #bfd3fb;
+  border: 1px solid rgba(30, 95, 208, 0.3);
   background: #eff6ff;
-  color: #1d4ed8;
+  color: #1a52b8;
 }
 
 .status-success {

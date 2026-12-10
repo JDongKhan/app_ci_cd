@@ -701,7 +701,7 @@ async function removeChild(child: AppRecord) {
   gap: 12px;
   padding: 12px 16px 14px;
   border-top: 1px solid var(--line);
-  background: #ffffff;
+  background: var(--panel-solid);
 }
 
 .platform-pill {
@@ -712,22 +712,22 @@ async function removeChild(child: AppRecord) {
 }
 
 .platform-android {
-  background: #e9f7ee;
+  background: rgba(31, 157, 107, 0.1);
   color: #15803d;
 }
 
 .platform-ios {
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .platform-server {
-  background: #f4f0ff;
-  color: #5b46b0;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .platform-web {
-  background: #fff5e6;
+  background: rgba(183, 121, 31, 0.12);
   color: #b45309;
 }
 
@@ -775,7 +775,7 @@ async function removeChild(child: AppRecord) {
 
 .component-pill {
   background: #eef4ff;
-  color: #1d4ed8;
+  color: #1a52b8;
 }
 
 .script-input :deep(.el-textarea__inner) {
@@ -851,7 +851,7 @@ async function removeChild(child: AppRecord) {
 
 .empty-card {
   padding: 44px 24px;
-  background: #ffffff;
+  background: var(--panel-solid);
   border: 1px dashed var(--line);
   border-radius: 14px;
   text-align: center;

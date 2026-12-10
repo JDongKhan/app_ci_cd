@@ -535,7 +535,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding: 12px 16px 14px;
   border-top: 1px solid var(--line);
-  background: #ffffff;
+  background: var(--panel-solid);
 }
 
 .art-name {
@@ -565,23 +565,23 @@ onBeforeUnmount(() => {
 }
 
 .bs-running {
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .bs-success {
-  background: #e9f7ee;
+  background: rgba(31, 157, 107, 0.1);
   color: #15803d;
 }
 
 .bs-failed {
-  background: #fdecec;
+  background: rgba(217, 79, 79, 0.1);
   color: #b91c1c;
 }
 
 .bs-canceled {
   background: #f1f5f9;
-  color: #64748b;
+  color: #8a95a9;
 }
 
 .publish-body {

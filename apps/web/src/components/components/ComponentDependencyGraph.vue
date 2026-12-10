@@ -918,7 +918,7 @@ async function saveGraph() {
 }
 
 .legend-dot.app {
-  background: #1d4ed8;
+  background: #1a52b8;
 }
 
 .legend-dot.component {
@@ -979,7 +979,7 @@ async function saveGraph() {
 
 .zoom-controls button:hover {
   background: #eff6ff;
-  color: #1d4ed8;
+  color: #1a52b8;
 }
 
 .zoom-controls .zoom-fit {
@@ -1002,7 +1002,7 @@ async function saveGraph() {
 }
 
 .zoom-controls :deep(.zoom-active) {
-  color: #1d4ed8;
+  color: #1a52b8;
   font-weight: 600;
 }
 
@@ -1035,7 +1035,7 @@ async function saveGraph() {
 }
 
 .graph-edge.draft {
-  stroke: #2563eb;
+  stroke: #1e5fd0;
   stroke-dasharray: 5 4;
 }
 
@@ -1082,7 +1082,7 @@ async function saveGraph() {
 }
 
 .graph-node.root {
-  fill: #eef3ff;
+  fill: rgba(30, 95, 208, 0.1);
   stroke: #bfd3ff;
 }
 
@@ -1136,7 +1136,7 @@ async function saveGraph() {
 }
 
 .link-handle {
-  fill: #2563eb;
+  fill: #1e5fd0;
   stroke: #ffffff;
   stroke-width: 2;
   opacity: 0;
@@ -1166,7 +1166,7 @@ async function saveGraph() {
   border: 1px solid var(--line);
   border-right: none;
   border-radius: 8px 0 0 8px;
-  background: #ffffff;
+  background: var(--panel-solid);
   color: var(--muted);
   font-size: 10.5px;
   letter-spacing: 2px;
@@ -1176,9 +1176,9 @@ async function saveGraph() {
 }
 
 .palette-trigger:hover .palette-tab {
-  border-color: #bfd3fb;
+  border-color: rgba(30, 95, 208, 0.3);
   background: #eff6ff;
-  color: #1d4ed8;
+  color: #1a52b8;
 }
 
 .graph-palette {
@@ -1245,14 +1245,14 @@ async function saveGraph() {
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--panel-solid);
   cursor: grab;
   user-select: none;
   touch-action: none;
 }
 
 .palette-item:hover {
-  border-color: #bfd3fb;
+  border-color: rgba(30, 95, 208, 0.3);
 }
 
 .palette-item:active {
@@ -1260,7 +1260,7 @@ async function saveGraph() {
 }
 
 .palette-item-active {
-  border-color: #bfd3fb;
+  border-color: rgba(30, 95, 208, 0.3);
   background: #eff6ff;
 }
 

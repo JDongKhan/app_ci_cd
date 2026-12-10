@@ -671,7 +671,7 @@ Content-Type: application/json
 }
 
 .comp-option:hover {
-  border-color: #c9d9f8;
+  border-color: rgba(30, 95, 208, 0.28);
 }
 
 .comp-option-meta {

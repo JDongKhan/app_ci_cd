@@ -248,7 +248,7 @@ onMounted(load);
 }
 
 .col-dev .col-name::before {
-  background: #3b82f6;
+  background: #1e5fd0;
 }
 
 .col-ready .col-name::before {
@@ -370,31 +370,31 @@ onMounted(load);
 
 .ts-none {
   background: #f1f5f9;
-  color: #64748b;
+  color: #8a95a9;
 }
 
 .ts-dev {
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .ts-ready {
-  background: #f4f0ff;
-  color: #5b46b0;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .ts-testing {
-  background: #e8f5f2;
-  color: #0f766e;
+  background: rgba(31, 157, 107, 0.1);
+  color: #127a51;
 }
 
 .ts-release {
-  background: #fff5e6;
+  background: rgba(183, 121, 31, 0.12);
   color: #b45309;
 }
 
 .ts-done {
-  background: #e9f7ee;
+  background: rgba(31, 157, 107, 0.1);
   color: #15803d;
 }
 

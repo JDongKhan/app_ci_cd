@@ -484,7 +484,7 @@ onBeforeUnmount(() => {
 }
 
 .perm-edge.role-dev {
-  stroke: #2563eb;
+  stroke: #1e5fd0;
 }
 
 .perm-edge.role-qa {
@@ -532,7 +532,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--line);
   border-bottom-width: 3px;
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--panel-solid);
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
   text-align: left;
   cursor: pointer;
@@ -540,7 +540,7 @@ onBeforeUnmount(() => {
 }
 
 .role-node.role-dev {
-  border-bottom-color: #2563eb;
+  border-bottom-color: #1e5fd0;
 }
 
 .role-node.role-qa {
@@ -553,7 +553,7 @@ onBeforeUnmount(() => {
 
 .role-node:hover,
 .role-node.selected {
-  border-color: #2563eb;
+  border-color: #1e5fd0;
   box-shadow: 0 8px 20px rgba(37, 99, 235, 0.18);
 }
 
@@ -592,7 +592,7 @@ onBeforeUnmount(() => {
 }
 
 .role-node.role-dev .role-node-dot {
-  background: #2563eb;
+  background: #1e5fd0;
 }
 
 .role-node.role-qa .role-node-dot {
@@ -623,7 +623,7 @@ onBeforeUnmount(() => {
   padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--panel-solid);
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -631,7 +631,7 @@ onBeforeUnmount(() => {
 
 .perm-node:hover,
 .perm-node.selected {
-  border-color: #bfd3fb;
+  border-color: rgba(30, 95, 208, 0.3);
   background: #f6f9ff;
 }
 
@@ -663,7 +663,7 @@ onBeforeUnmount(() => {
   padding: 0 4px;
   border-radius: 999px;
   background: #eef2f7;
-  color: #64748b;
+  color: #8a95a9;
   font-size: 8px;
 }
 
@@ -680,9 +680,9 @@ onBeforeUnmount(() => {
   gap: 2px;
   width: 210px;
   padding: 8px 12px;
-  border: 1px solid #bfd3fb;
+  border: 1px solid rgba(30, 95, 208, 0.3);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--panel-solid);
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
   opacity: 0.95;
   pointer-events: none;

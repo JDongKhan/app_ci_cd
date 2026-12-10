@@ -432,12 +432,12 @@ onMounted(load);
 
 .bar.dev {
   background: var(--blue-soft);
-  color: #1d4ed8;
+  color: #1a52b8;
 }
 
 .bar.test {
   background: #f4f0ff;
-  color: #5b46b0;
+  color: #1a52b8;
 }
 
 .bar.pending {
@@ -504,7 +504,7 @@ onMounted(load);
 
 .empty-card {
   padding: 44px 24px;
-  background: #ffffff;
+  background: var(--panel-solid);
   border: 1px dashed var(--line);
   border-radius: 14px;
   text-align: center;

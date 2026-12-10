@@ -367,7 +367,7 @@ onMounted(() => {
   gap: 12px;
   padding: 12px 16px 14px;
   border-top: 1px solid var(--line);
-  background: #ffffff;
+  background: var(--panel-solid);
 }
 
 .pri {
@@ -378,12 +378,12 @@ onMounted(() => {
 }
 
 .pri-p0 {
-  background: #fdecec;
+  background: rgba(217, 79, 79, 0.1);
   color: #b91c1c;
 }
 
 .pri-p1 {
-  background: #fff5e6;
+  background: rgba(183, 121, 31, 0.12);
   color: #b45309;
 }
 
@@ -406,27 +406,27 @@ onMounted(() => {
 
 .st-none {
   background: #f1f5f9;
-  color: #64748b;
+  color: #8a95a9;
 }
 
 .st-dev {
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .st-overdue {
-  background: #fdecec;
+  background: rgba(217, 79, 79, 0.1);
   color: #b91c1c;
 }
 
 .st-done {
-  background: #e9f7ee;
+  background: rgba(31, 157, 107, 0.1);
   color: #15803d;
 }
 
 .empty-card {
   padding: 44px 24px;
-  background: #ffffff;
+  background: var(--panel-solid);
   border: 1px dashed var(--line);
   border-radius: 14px;
   text-align: center;

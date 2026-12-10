@@ -70,7 +70,7 @@ const levelLabel = computed(() => {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #ffffff;
+  background: var(--panel-solid);
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
   text-align: left;
   cursor: pointer;
@@ -78,7 +78,7 @@ const levelLabel = computed(() => {
 }
 
 .org-card:hover {
-  border-color: #bfd3fb;
+  border-color: rgba(30, 95, 208, 0.3);
   box-shadow: 0 8px 20px rgba(37, 99, 235, 0.12);
   transform: translateY(-1px);
 }
@@ -102,7 +102,7 @@ const levelLabel = computed(() => {
 
 .org-avatar.role-dev {
   background: #e0edff;
-  color: #1d4ed8;
+  color: #1a52b8;
 }
 
 .org-avatar.role-qa {

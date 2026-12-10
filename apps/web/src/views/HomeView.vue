@@ -366,7 +366,7 @@ onMounted(load);
 .overdue-tag {
   padding: 2px 8px;
   border-radius: 999px;
-  background: #fdecec;
+  background: rgba(217, 79, 79, 0.1);
   color: #b91c1c;
   font-size: 10.5px;
   font-weight: 600;
@@ -374,31 +374,31 @@ onMounted(load);
 
 .ts-none {
   background: #f1f5f9;
-  color: #64748b;
+  color: #8a95a9;
 }
 
 .ts-dev {
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .ts-ready {
-  background: #e8f5f2;
-  color: #0f766e;
+  background: rgba(31, 157, 107, 0.1);
+  color: #127a51;
 }
 
 .ts-testing {
-  background: #f4f0ff;
-  color: #5b46b0;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .ts-release {
-  background: #fff5e6;
+  background: rgba(183, 121, 31, 0.12);
   color: #b45309;
 }
 
 .ts-done {
-  background: #e9f7ee;
+  background: rgba(31, 157, 107, 0.1);
   color: #15803d;
 }
 
@@ -424,15 +424,15 @@ onMounted(load);
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #ffffff;
+  background: var(--panel-solid);
   text-align: left;
   font-family: inherit;
   cursor: pointer;
 }
 
 .home-req:hover {
-  border-color: #bfd3fb;
-  background: #f8fbff;
+  border-color: rgba(30, 95, 208, 0.3);
+  background: #ffffff;
 }
 
 .home-req-main {

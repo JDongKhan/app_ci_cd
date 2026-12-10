@@ -101,7 +101,7 @@ function onPaste(event: ClipboardEvent) {
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--panel-solid);
 }
 
 .rte-toolbar {

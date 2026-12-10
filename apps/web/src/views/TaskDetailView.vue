@@ -1625,12 +1625,12 @@ onBeforeUnmount(() => {
 }
 
 .pri-p0 {
-  background: #fdecec;
+  background: rgba(217, 79, 79, 0.1);
   color: #b91c1c;
 }
 
 .pri-p1 {
-  background: #fff5e6;
+  background: rgba(183, 121, 31, 0.12);
   color: #b45309;
 }
 
@@ -1648,31 +1648,31 @@ onBeforeUnmount(() => {
 
 .ts-none {
   background: #f1f5f9;
-  color: #64748b;
+  color: #8a95a9;
 }
 
 .ts-dev {
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .ts-ready {
-  background: #e8f5f2;
-  color: #0f766e;
+  background: rgba(31, 157, 107, 0.1);
+  color: #127a51;
 }
 
 .ts-testing {
-  background: #f4f0ff;
-  color: #5b46b0;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .ts-release {
-  background: #fff5e6;
+  background: rgba(183, 121, 31, 0.12);
   color: #b45309;
 }
 
 .ts-done {
-  background: #e9f7ee;
+  background: rgba(31, 157, 107, 0.1);
   color: #15803d;
 }
 
@@ -1741,7 +1741,7 @@ onBeforeUnmount(() => {
 
 .empty-card {
   padding: 44px 24px;
-  background: #ffffff;
+  background: var(--panel-solid);
   border: 1px dashed var(--line);
   border-radius: 14px;
   text-align: center;
@@ -1771,7 +1771,7 @@ onBeforeUnmount(() => {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #ffffff;
+  background: var(--panel-solid);
 }
 
 .pipe-top {
@@ -1800,8 +1800,8 @@ onBeforeUnmount(() => {
 }
 
 .artifact-tag {
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .component-tag {
@@ -1849,43 +1849,43 @@ onBeforeUnmount(() => {
 
 .ps-none {
   background: #f1f5f9;
-  color: #64748b;
+  color: #8a95a9;
 }
 
 .ps-busy {
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .ps-merged,
 .ps-built {
-  background: #e8f5f2;
-  color: #0f766e;
+  background: rgba(31, 157, 107, 0.1);
+  color: #127a51;
 }
 
 .ps-passed {
-  background: #e9f7ee;
+  background: rgba(31, 157, 107, 0.1);
   color: #15803d;
 }
 
 .ps-testing {
-  background: #f4f0ff;
-  color: #5b46b0;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .ps-check {
-  background: #fff5e6;
+  background: rgba(183, 121, 31, 0.12);
   color: #b45309;
 }
 
 .ps-verified,
 .ps-done {
-  background: #e9f7ee;
+  background: rgba(31, 157, 107, 0.1);
   color: #15803d;
 }
 
 .ps-conflict {
-  background: #fdecec;
+  background: rgba(217, 79, 79, 0.1);
   color: #b91c1c;
 }
 
@@ -2049,12 +2049,12 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 6px 8px;
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--panel-solid);
   font-size: 11.5px;
 }
 
 .dependency-row.bad {
-  background: #fff5f5;
+  background: rgba(217, 79, 79, 0.06);
 }
 
 .dependency-main {
@@ -2074,8 +2074,8 @@ onBeforeUnmount(() => {
 .dependency-tag {
   padding: 0 5px;
   border-radius: 4px;
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
   font-size: 10px;
 }
 
@@ -2170,23 +2170,23 @@ onBeforeUnmount(() => {
 }
 
 .bs-running {
-  background: #eef3ff;
-  color: #1d4ed8;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .bs-success {
-  background: #e9f7ee;
+  background: rgba(31, 157, 107, 0.1);
   color: #15803d;
 }
 
 .bs-failed {
-  background: #fdecec;
+  background: rgba(217, 79, 79, 0.1);
   color: #b91c1c;
 }
 
 .bs-canceled {
   background: #f1f5f9;
-  color: #64748b;
+  color: #8a95a9;
 }
 
 .build-progress {
