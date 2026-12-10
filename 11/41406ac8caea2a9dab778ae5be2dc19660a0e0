@@ -1,0 +1,32 @@
+apps/web/src/components/common/RichTextEditor.vue
+  h_7886559d21515a 113
+apps/web/src/components/pipelines/PipelineFormDialog.vue
+  h_7886559d21515a 318,385
+apps/web/src/components/requirements/RequirementDelegateDialog.vue
+  h_7886559d21515a 157
+apps/web/src/components/requirements/RequirementQaMembersDialog.vue
+  h_7886559d21515a 107
+apps/web/src/components/requirements/RequirementScheduleDialog.vue
+  h_7886559d21515a 141
+apps/web/src/components/tasks/CommitDiffDialog.vue
+  h_7886559d21515a 209
+apps/web/src/views/ComponentsView.vue
+  h_7886559d21515a 697
+apps/web/src/views/LogsView.vue
+  h_7886559d21515a 252
+apps/web/src/views/ReqDetailView.vue
+  h_7886559d21515a 1106,1184
+apps/web/src/views/TeamView.vue
+  h_7886559d21515a 386,390-393,404-405,420,430
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "1141406ac8caea2a9dab778ae5be2dc19660a0e0",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
