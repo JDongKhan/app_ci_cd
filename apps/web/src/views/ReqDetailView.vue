@@ -1103,7 +1103,7 @@ onMounted(() => {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #f8fafc;
+  background: #f7f9fc;
 }
 
 .schedule-block-head {
@@ -1181,7 +1181,7 @@ onMounted(() => {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #f8fafc;
+  background: #f7f9fc;
 }
 
 .comment-avatar {

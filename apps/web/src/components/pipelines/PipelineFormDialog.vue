@@ -315,7 +315,7 @@ async function submit() {
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #f8fafc;
+  background: #f7f9fc;
 }
 
 .draft-app {
@@ -382,7 +382,7 @@ async function submit() {
   padding: 1px 5px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: #f8fafc;
+  background: #f7f9fc;
   font-size: 11px;
 }
 </style>

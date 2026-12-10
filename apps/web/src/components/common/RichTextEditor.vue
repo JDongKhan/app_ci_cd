@@ -110,7 +110,7 @@ function onPaste(event: ClipboardEvent) {
   gap: 4px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--line);
-  background: #f8fafc;
+  background: #f7f9fc;
 }
 
 .rte-toolbar button {

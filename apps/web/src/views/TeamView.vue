@@ -383,8 +383,12 @@ onMounted(load);
 .gantt-row {
   display: grid;
   grid-template-columns: 90px repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 0;
   align-items: center;
+}
+
+.gantt-head {
+  align-items: end;
 }
 
 .gantt-head .day-cell,
@@ -397,6 +401,8 @@ onMounted(load);
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding-left: 6px;
+  padding-right: 6px;
   color: var(--ink-2);
   font-size: 11.5px;
   line-height: 1.4;
@@ -411,6 +417,7 @@ onMounted(load);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 500;
+  padding-right: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -420,6 +427,7 @@ onMounted(load);
   display: flex;
   align-items: center;
   height: 28px;
+  margin: 2px 3px;
   padding: 0 8px;
   border: 1px solid transparent;
   border-radius: 6px;

@@ -104,7 +104,7 @@ async function submit() {
   margin: 0 0 14px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #f8fafc;
+  background: #f7f9fc;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.6;

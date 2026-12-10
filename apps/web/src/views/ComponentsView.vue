@@ -694,7 +694,7 @@ Content-Type: application/json
 .api-code {
   margin: 0 0 8px;
   padding: 10px 12px;
-  background: #f8fafc;
+  background: #f7f9fc;
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--ink-2);
