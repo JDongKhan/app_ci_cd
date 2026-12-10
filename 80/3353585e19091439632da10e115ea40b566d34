@@ -1,0 +1,24 @@
+apps/web/src/components/components/ComponentDependencyGraph.vue
+  h_7886559d21515a 962,981,1017,1090,1180,1197,1264,1276
+apps/web/src/components/roles/PermissionGraph.vue
+  h_7886559d21515a 491,495,510,547,551,561-562,599,603,635,647,671-672,693-694
+apps/web/src/components/staff/OrgChartNode.vue
+  h_7886559d21515a 114,119-120
+apps/web/src/views/BoardView.vue
+  h_7886559d21515a 267
+apps/web/src/views/DebugView.vue
+  h_7886559d21515a 335,341,347,353
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 1720,1810,1986,2010
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "803353585e19091439632da10e115ea40b566d34",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
