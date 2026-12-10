@@ -1,0 +1,58 @@
+apps/api/src/app.module.ts
+  h_7886559d21515a 9,43
+apps/api/src/apps/components.controller.ts
+  h_7886559d21515a 23,48-52
+apps/api/src/apps/components.service.ts
+  h_7886559d21515a 16,816-943
+apps/api/src/apps/dto/component.dto.ts
+  h_7886559d21515a 1,8-9,47-72
+apps/api/src/common/storage.ts
+  h_7886559d21515a 29-32
+apps/api/src/files/dto/create-folder.dto.ts
+  h_7886559d21515a 1-12
+apps/api/src/files/file-storage.ts
+  h_7886559d21515a 1-55
+apps/api/src/files/files.controller.ts
+  h_7886559d21515a 1-116
+apps/api/src/files/files.module.ts
+  h_7886559d21515a 1-9
+apps/api/src/files/files.service.ts
+  h_7886559d21515a 1-154
+apps/api/src/files/share-base.ts
+  h_7886559d21515a 1-57
+apps/api/src/logs/audit.interceptor.ts
+  h_7886559d21515a 42-44
+apps/api/src/roles/default-permissions.ts
+  h_7886559d21515a 13,44,58
+apps/web/src/api/files.ts
+  h_7886559d21515a 1-98
+apps/web/src/components/components/ComponentDependencyGraph.vue
+  h_7886559d21515a 1095
+apps/web/src/config/permissions.ts
+  h_7886559d21515a 49,153
+apps/web/src/layouts/AppLayout.vue
+  h_7886559d21515a 8,37
+apps/web/src/router/index.ts
+  h_7886559d21515a 10,89-94
+apps/web/src/views/BoardView.vue
+  h_7886559d21515a 255,259,263,271,277,354
+apps/web/src/views/ComponentsView.vue
+  h_7886559d21515a 4,43,137-166,405,613-635,764-767
+apps/web/src/views/FilesView.vue
+  h_7886559d21515a 1-552
+prisma/migrations/20261210100000_add_files/migration.sql
+  h_7886559d21515a 1-30
+prisma/schema.prisma
+  h_7886559d21515a 357-384
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "637b2118e317b76f2bde4ce7ecab3d8203c67de2",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
