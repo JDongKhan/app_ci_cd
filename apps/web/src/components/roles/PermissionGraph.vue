@@ -488,11 +488,11 @@ onBeforeUnmount(() => {
 }
 
 .perm-edge.role-qa {
-  stroke: #16a34a;
+  stroke: #1f9d6b;
 }
 
 .perm-edge.role-pm {
-  stroke: #d97706;
+  stroke: #b7791f;
 }
 
 .perm-edge.dim {
@@ -507,7 +507,7 @@ onBeforeUnmount(() => {
 }
 
 .edge-remove {
-  fill: #ef4444;
+  fill: #d94f4f;
   stroke: #ffffff;
   stroke-width: 1.5;
   cursor: pointer;
@@ -544,11 +544,11 @@ onBeforeUnmount(() => {
 }
 
 .role-node.role-qa {
-  border-bottom-color: #16a34a;
+  border-bottom-color: #1f9d6b;
 }
 
 .role-node.role-pm {
-  border-bottom-color: #d97706;
+  border-bottom-color: #b7791f;
 }
 
 .role-node:hover,
@@ -558,8 +558,8 @@ onBeforeUnmount(() => {
 }
 
 .role-node.target {
-  border-color: #16a34a;
-  background: #f0fdf4;
+  border-color: #1f9d6b;
+  background: rgba(31, 157, 107, 0.08);
   transform: scale(1.02);
 }
 
@@ -596,11 +596,11 @@ onBeforeUnmount(() => {
 }
 
 .role-node.role-qa .role-node-dot {
-  background: #16a34a;
+  background: #1f9d6b;
 }
 
 .role-node.role-pm .role-node-dot {
-  background: #d97706;
+  background: #b7791f;
 }
 
 .perm-group {
@@ -632,7 +632,7 @@ onBeforeUnmount(() => {
 .perm-node:hover,
 .perm-node.selected {
   border-color: rgba(30, 95, 208, 0.3);
-  background: #f6f9ff;
+  background: rgba(30, 95, 208, 0.06);
 }
 
 .perm-node:active {
@@ -644,7 +644,7 @@ onBeforeUnmount(() => {
 }
 
 .perm-node.locked {
-  background: #f8fafc;
+  background: #f7f9fc;
   cursor: not-allowed;
 }
 
@@ -668,8 +668,8 @@ onBeforeUnmount(() => {
 }
 
 .perm-node-lock {
-  background: #ede9fe;
-  color: #6d28d9;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .perm-drag-preview {
@@ -690,8 +690,8 @@ onBeforeUnmount(() => {
 }
 
 .perm-drag-preview.over-role {
-  border-color: #16a34a;
-  background: #f0fdf4;
+  border-color: #1f9d6b;
+  background: rgba(31, 157, 107, 0.08);
   box-shadow: 0 12px 28px rgba(22, 163, 74, 0.24);
 }
 

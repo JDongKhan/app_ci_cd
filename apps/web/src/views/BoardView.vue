@@ -264,7 +264,7 @@ onMounted(load);
 }
 
 .col-overdue .col-name::before {
-  background: #ef4444;
+  background: #d94f4f;
 }
 
 .col-done .col-name::before {

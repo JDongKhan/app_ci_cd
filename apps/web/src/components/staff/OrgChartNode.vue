@@ -111,13 +111,13 @@ const levelLabel = computed(() => {
 }
 
 .org-avatar.role-pm {
-  background: #fef3c7;
+  background: rgba(183, 121, 31, 0.12);
   color: #b45309;
 }
 
 .org-avatar.role-admin {
-  background: #ede9fe;
-  color: #6d28d9;
+  background: rgba(30, 95, 208, 0.1);
+  color: #1a52b8;
 }
 
 .org-info {

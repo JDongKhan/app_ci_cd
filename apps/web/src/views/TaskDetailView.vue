@@ -1717,7 +1717,7 @@ onBeforeUnmount(() => {
   padding: 12px 14px;
   border: 1px solid var(--line-soft);
   border-radius: 9px;
-  background: #f8fafc;
+  background: #f7f9fc;
 }
 
 .ov-label {
@@ -1807,7 +1807,7 @@ onBeforeUnmount(() => {
 .component-tag {
   padding: 1px 6px;
   border-radius: 4px;
-  background: #f0fdf4;
+  background: rgba(31, 157, 107, 0.08);
   color: #15803d;
   font-size: 10px;
   font-weight: 500;
@@ -1983,7 +1983,7 @@ onBeforeUnmount(() => {
   padding: 0 8px;
   border: 1px solid #fde68a;
   border-radius: 999px;
-  background: #fffbeb;
+  background: rgba(183, 121, 31, 0.07);
   color: #b45309;
   font-size: 11px;
   font-weight: 600;
@@ -2007,7 +2007,7 @@ onBeforeUnmount(() => {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #f8fafc;
+  background: #f7f9fc;
   min-height: 44px;
 }
 

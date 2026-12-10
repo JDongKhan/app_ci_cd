@@ -332,25 +332,25 @@ onBeforeUnmount(stopPolling);
 
 .status-queued {
   border: 1px solid #fde68a;
-  background: #fffbeb;
+  background: rgba(183, 121, 31, 0.07);
   color: #b45309;
 }
 
 .status-running {
   border: 1px solid rgba(30, 95, 208, 0.3);
-  background: #eff6ff;
+  background: rgba(30, 95, 208, 0.06);
   color: #1a52b8;
 }
 
 .status-success {
   border: 1px solid #bbf7d0;
-  background: #f0fdf4;
+  background: rgba(31, 157, 107, 0.08);
   color: #15803d;
 }
 
 .status-failed {
   border: 1px solid #fecaca;
-  background: #fef2f2;
+  background: rgba(217, 79, 79, 0.06);
   color: #b91c1c;
 }
 

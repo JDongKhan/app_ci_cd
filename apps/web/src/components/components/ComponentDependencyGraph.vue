@@ -959,7 +959,7 @@ async function saveGraph() {
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.95);
+  background: #ffffff;
   box-shadow: var(--shadow);
   font-size: 11.5px;
   color: var(--muted);
@@ -978,7 +978,7 @@ async function saveGraph() {
 }
 
 .zoom-controls button:hover {
-  background: #eff6ff;
+  background: rgba(30, 95, 208, 0.06);
   color: #1a52b8;
 }
 
@@ -1014,7 +1014,7 @@ async function saveGraph() {
   padding: 6px 12px;
   border: 1px dashed var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: #ffffff;
   color: var(--muted);
   font-size: 11.5px;
   pointer-events: none;
@@ -1087,7 +1087,7 @@ async function saveGraph() {
 }
 
 .graph-node.component {
-  fill: #f0fdf4;
+  fill: rgba(31, 157, 107, 0.08);
   stroke: #bbf7d0;
 }
 
@@ -1177,7 +1177,7 @@ async function saveGraph() {
 
 .palette-trigger:hover .palette-tab {
   border-color: rgba(30, 95, 208, 0.3);
-  background: #eff6ff;
+  background: rgba(30, 95, 208, 0.06);
   color: #1a52b8;
 }
 
@@ -1194,7 +1194,7 @@ async function saveGraph() {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #f8fafc;
+  background: #f7f9fc;
   box-shadow: -8px 0 24px rgba(15, 23, 42, 0.12);
 }
 
@@ -1261,7 +1261,7 @@ async function saveGraph() {
 
 .palette-item-active {
   border-color: rgba(30, 95, 208, 0.3);
-  background: #eff6ff;
+  background: rgba(30, 95, 208, 0.06);
 }
 
 .palette-drag-preview {
@@ -1273,7 +1273,7 @@ async function saveGraph() {
   padding: 13px 20px 0;
   border: 1px solid #bbf7d0;
   border-radius: 10px;
-  background: #f0fdf4;
+  background: rgba(31, 157, 107, 0.08);
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
   opacity: 0.9;
   pointer-events: none;
