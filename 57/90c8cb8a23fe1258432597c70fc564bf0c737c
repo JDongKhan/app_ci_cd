@@ -1,0 +1,46 @@
+apps/api/src/files/files.controller.ts
+  h_7886559d21515a 109,114-123
+apps/api/src/files/files.service.ts
+  h_7886559d21515a 20-29,111
+apps/api/src/pipelines/pipelines.service.ts
+  h_7886559d21515a 98-99,125-148
+apps/api/src/requirements/requirements.module.ts
+  h_7886559d21515a 2,10
+apps/api/src/requirements/requirements.service.ts
+  h_7886559d21515a 16,109-110,123-126,298-304,845-848,907-908
+apps/web/src/api/pipelines.ts
+  h_7886559d21515a 18-22
+apps/web/src/components/artifacts/ArtifactDownloadDialog.vue
+  h_7886559d21515a 1-232
+apps/web/src/components/pipelines/PipelineActions.vue
+  h_7886559d21515a 1-543
+apps/web/src/components/pipelines/PipelineBuildDialog.vue
+  h_7886559d21515a 1-366
+apps/web/src/components/pipelines/PipelineDrawer.vue
+  h_7886559d21515a 1-440
+apps/web/src/config/pipelines.ts
+  h_7886559d21515a 1-2,35-73
+apps/web/src/types.ts
+  h_7886559d21515a 301
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 529,532-533
+apps/web/src/views/ArtifactsView.vue
+  h_7886559d21515a 17,34-35,150-152,271,393,405-412,443-452
+apps/web/src/views/ComponentsView.vue
+  h_7886559d21515a 151-153,155-158,162-188,192,652,656-661
+apps/web/src/views/HomeView.vue
+  h_7886559d21515a 11,14-16,28-30,116-136,177-182,254,317-320,322-333,335-389,396-400,505-515,520,523-524,568-722
+apps/web/src/views/TaskDetailView.vue
+  h_7886559d21515a 2,7-8,14,19-20,53-54,301-303,338-339,343,351-353,615-620,828,830,846-854
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "5790c8cb8a23fe1258432597c70fc564bf0c737c",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
