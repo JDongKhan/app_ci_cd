@@ -1,0 +1,56 @@
+.gitignore
+  h_7886559d21515a 6
+apps/api/src/apps/apps.controller.ts
+  h_7886559d21515a 17,64-70
+apps/api/src/apps/apps.service.ts
+  h_7886559d21515a 20,158-170,279
+apps/api/src/apps/components.controller.ts
+  h_7886559d21515a 22,50-54
+apps/api/src/apps/components.service.ts
+  h_7886559d21515a 6,16-17,32-47,70,99,178,255,791-914,992-1000,1004-1005,1009,1021,1024-1026,1039-1041,1052-1064,1176
+apps/api/src/apps/dto/app.dto.ts
+  h_7886559d21515a 78-82
+apps/api/src/apps/dto/component.dto.ts
+  h_7886559d21515a 5-6,13-60,116-121
+apps/web/src/components/apps/AppIntegrationGuideDialog.vue
+  h_7886559d21515a 1-229
+apps/web/src/views/AppsView.vue
+  h_7886559d21515a 14,56,346,674-675
+example/demo_app/lib/main.dart
+  h_7886559d21515a 1-55
+example/demo_app/packages/base_widgets/lib/base_widgets.dart
+  h_7886559d21515a 1-42
+example/demo_app/packages/base_widgets/pubspec.yaml
+  h_7886559d21515a 1-18
+example/demo_app/packages/home/lib/home.dart
+  h_7886559d21515a 1-15
+example/demo_app/packages/home/pubspec.yaml
+  h_7886559d21515a 1-20
+example/demo_app/packages/mine/lib/mine.dart
+  h_7886559d21515a 1-15
+example/demo_app/packages/mine/pubspec.yaml
+  h_7886559d21515a 1-20
+example/demo_app/packages/order/lib/order.dart
+  h_7886559d21515a 1-15
+example/demo_app/packages/order/pubspec.yaml
+  h_7886559d21515a 1-20
+example/demo_app/pubspec.yaml
+  h_7886559d21515a 1-32
+example/tool/register_components.dart
+  h_7886559d21515a 1-439
+prisma/migrations/20261212170000_add_app_status/migration.sql
+  h_7886559d21515a 1-2
+prisma/schema.prisma
+  h_7886559d21515a 61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "9eb0bcc3c88904ed9d7cb1527497db20cb47a190",
+  "prompts": {},
+  "humans": {
+    "h_7886559d21515a": {
+      "author": "jindong.wang <wherefromforyou_5@163.com>"
+    }
+  }
+}
