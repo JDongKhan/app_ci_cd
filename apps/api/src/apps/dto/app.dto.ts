@@ -75,3 +75,8 @@ export class CreateAppDto {
 }
 
 export class UpdateAppDto extends CreateAppDto {}
+
+export class UpdateAppStatusDto {
+  @IsIn(["online", "offline"])
+  status: string;
+}

@@ -1,0 +1,32 @@
+name: demo_app
+description: ShipFlow 接入示例主工程
+publish_to: "none"
+version: 1.0.0
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+# 主工程即工作区根：执行 flutter pub get 后会在 .dart_tool 下
+# 生成 package_config.json 与 package_graph.json
+workspace:
+  - packages/order
+  - packages/mine
+  - packages/home
+  - packages/base_widgets
+
+# ShipFlow 接入标识：主工程用 app: true 标记
+shipflow:
+  code: com.my.example
+  name: 主工程
+  repo: git@example.com:demo/demo_app.git
+  app: true
+
+dependencies:
+  flutter:
+    sdk: flutter
+  demo_home:
+    path: packages/home
+  demo_mine:
+    path: packages/mine
+  demo_order:
+    path: packages/order

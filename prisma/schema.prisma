@@ -58,6 +58,7 @@ model App {
   artifactPattern  String?  @map("artifact_pattern")
   channels         String?
   isComponent      Boolean  @default(false) @map("is_component")
+  status           String   @default("online")
   branchesJson     String   @map("branches_json")
   marketConfigJson String?  @map("market_config_json")
   machine          String   @default("builder-01")

@@ -3,6 +3,7 @@ dist/
 .env
 .env.*
 !.env.example
+.dart_tool/
 data/*.db
 data/*.db-journal
 prisma/init/schema.db

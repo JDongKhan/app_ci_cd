@@ -19,6 +19,7 @@ import { ComponentsService } from "./components.service";
 import {
   AddComponentWithDependenciesDto,
   AddComponentsDto,
+  RegisterAppsDto,
   SaveComponentGraphDto,
   SyncComponentDependenciesDto,
   UpdateComponentDependenciesDto,
@@ -44,6 +45,11 @@ export class PublicComponentsController {
   @Post("version")
   updateVersion(@Body() dto: UpdateComponentVersionDto) {
     return this.componentsService.updateVersion(dto);
+  }
+
+  @Post("register")
+  register(@Body() dto: RegisterAppsDto) {
+    return this.componentsService.registerApps(dto);
   }
 
   @Post("dependencies")

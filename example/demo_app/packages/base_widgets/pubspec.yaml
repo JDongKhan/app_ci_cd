@@ -1,0 +1,18 @@
+name: demo_base_widgets
+description: 基础组件，被首页 / 订单 / 我的共同依赖
+publish_to: "none"
+version: 1.0.0
+resolution: workspace
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+# ShipFlow 接入标识：组件从各自 pubspec 读取
+shipflow:
+  code: com.demo.base_widgets
+  name: 基础组件
+  repo: git@example.com:demo/demo_base_widgets.git
+
+dependencies:
+  flutter:
+    sdk: flutter

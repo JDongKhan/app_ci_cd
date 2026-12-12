@@ -1,0 +1,20 @@
+name: demo_home
+description: 首页业务模块
+publish_to: "none"
+version: 1.0.0
+resolution: workspace
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+# ShipFlow 接入标识：组件从各自 pubspec 读取
+shipflow:
+  code: com.demo.home
+  name: 首页
+  repo: git@example.com:demo/demo_home.git
+
+dependencies:
+  flutter:
+    sdk: flutter
+  demo_base_widgets:
+    path: ../base_widgets

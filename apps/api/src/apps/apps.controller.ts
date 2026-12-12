@@ -14,7 +14,7 @@ import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { RequirePermissions } from "../common/permissions.decorator";
 import { PermissionsGuard } from "../common/permissions.guard";
 import { AppsService } from "./apps.service";
-import { CreateAppDto, UpdateAppDto } from "./dto/app.dto";
+import { CreateAppDto, UpdateAppDto, UpdateAppStatusDto } from "./dto/app.dto";
 
 @ApiTags("apps")
 @ApiBearerAuth()
@@ -59,6 +59,13 @@ export class AppsController {
   @RequirePermissions("app_edit")
   update(@Param("id") id: string, @Body() dto: UpdateAppDto) {
     return this.appsService.update(id, dto);
+  }
+
+  @Put(":id/status")
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions("app_edit")
+  updateStatus(@Param("id") id: string, @Body() dto: UpdateAppStatusDto) {
+    return this.appsService.updateStatus(id, dto.status);
   }
 
   @Delete(":id")

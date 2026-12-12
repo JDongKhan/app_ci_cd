@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { AuthUser } from "../common/auth-user.interface";
@@ -12,6 +13,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import {
   AddComponentWithDependenciesDto,
   AddComponentsDto,
+  RegisterAppDto,
+  RegisterAppsDto,
   SaveComponentGraphDto,
   SyncComponentDependenciesDto,
   UpdateComponentVersionDto
@@ -25,6 +28,22 @@ const COMPONENT_APP_SELECT = {
   platform: true,
   isComponent: true
 } as const;
+
+const DEFAULT_BRANCHES = {
+  qa: "qa",
+  uat: "uat",
+  release: "release",
+  master: "master"
+};
+
+// 接入脚本只声明平台与产物可选项时，按平台给出默认产物类型
+const DEFAULT_ARTIFACT_TYPE: Record<string, string> = {
+  android: "apk",
+  ios: "ipa",
+  server: "jar",
+  web: "war",
+  flutter: "apk"
+};
 
 @Injectable()
 export class ComponentsService {
@@ -48,6 +67,7 @@ export class ComponentsService {
     const rows = await this.prisma.app.findMany({
       where: {
         isComponent: true,
+        status: "online",
         ...(appId ? { OR: [{ parentAppId: null }, { parentAppId: appId }] } : {})
       },
       orderBy: [{ platform: "asc" }, { createdAt: "asc" }]
@@ -76,6 +96,7 @@ export class ComponentsService {
     }
 
     const rows = await this.prisma.appComponent.findMany({
+      where: { componentApp: { status: "online" } },
       include: { componentApp: { select: COMPONENT_APP_SELECT } },
       orderBy: { createdAt: "asc" }
     });
@@ -154,6 +175,7 @@ export class ComponentsService {
     }
 
     const rows = await this.prisma.appComponent.findMany({
+      where: { componentApp: { status: "online" } },
       include: { componentApp: { select: COMPONENT_APP_SELECT } },
       orderBy: { createdAt: "asc" }
     });
@@ -230,6 +252,7 @@ export class ComponentsService {
     }
 
     const rows = await this.prisma.appComponent.findMany({
+      where: { componentApp: { status: "online" } },
       include: { componentApp: { select: COMPONENT_APP_SELECT } },
       orderBy: { createdAt: "asc" }
     });
@@ -765,6 +788,130 @@ export class ComponentsService {
     return reachable;
   }
 
+  // 供接入脚本批量注册项目中的主工程与组件：按 code 判重，已注册的跳过，可重复执行
+  async registerApps(dto: RegisterAppsDto) {
+    const declarations = new Map<string, RegisterAppDto>();
+    const skipped: { code: string; name: string; reason: string }[] = [];
+
+    for (const item of dto.apps) {
+      const code = item.code.trim();
+      if (declarations.has(code)) {
+        skipped.push({
+          code,
+          name: item.name.trim(),
+          reason: "本次请求内重复声明，已忽略"
+        });
+        continue;
+      }
+      declarations.set(code, { ...item, code });
+    }
+
+    const existing = await this.prisma.app.findMany({
+      where: { code: { in: Array.from(declarations.keys()) } },
+      select: { code: true }
+    });
+    const existingCodes = new Set(existing.map((row) => row.code));
+
+    const created: {
+      id: string;
+      code: string;
+      name: string;
+      platform: string;
+      isComponent: boolean;
+    }[] = [];
+    const pendingParents: { appId: string; code: string; parentCode: string }[] =
+      [];
+
+    for (const [code, item] of declarations) {
+      if (existingCodes.has(code)) {
+        skipped.push({
+          code,
+          name: item.name.trim(),
+          reason: "已注册（code 重复），已跳过"
+        });
+        continue;
+      }
+
+      try {
+        const app = await this.prisma.app.create({
+          data: {
+            name: item.name.trim(),
+            platform: item.platform,
+            code,
+            repo: item.repo.trim(),
+            defaultBranch: item.defaultBranch?.trim() || "main",
+            buildScript: "./build_app",
+            artifactType:
+              item.artifactType ?? DEFAULT_ARTIFACT_TYPE[item.platform] ?? "apk",
+            isComponent: item.isComponent !== false,
+            branchesJson: JSON.stringify(DEFAULT_BRANCHES)
+          }
+        });
+
+        created.push({
+          id: app.id,
+          code: app.code,
+          name: app.name,
+          platform: app.platform,
+          isComponent: app.isComponent
+        });
+
+        const parentCode = item.parentCode?.trim();
+        if (parentCode) {
+          pendingParents.push({ appId: app.id, code, parentCode });
+        }
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          skipped.push({
+            code,
+            name: item.name.trim(),
+            reason: "同名同平台应用已存在，已跳过"
+          });
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    // 子组件归属在全部应用创建后再挂载，允许父应用与组件出现在同一批次
+    const warnings: { code: string; reason: string }[] = [];
+    for (const item of pendingParents) {
+      if (item.parentCode === item.code) {
+        warnings.push({ code: item.code, reason: "父应用不能是自身" });
+        continue;
+      }
+
+      const parent = await this.prisma.app.findFirst({
+        where: { code: item.parentCode },
+        orderBy: { createdAt: "asc" }
+      });
+      if (!parent) {
+        warnings.push({
+          code: item.code,
+          reason: `父应用不存在：${item.parentCode}`
+        });
+        continue;
+      }
+      if (parent.isComponent) {
+        warnings.push({
+          code: item.code,
+          reason: `父应用是组件，不能挂子组件：${item.parentCode}`
+        });
+        continue;
+      }
+
+      await this.prisma.app.update({
+        where: { id: item.appId },
+        data: { parentAppId: parent.id }
+      });
+    }
+
+    return { created, skipped, warnings };
+  }
+
   async updateVersion(dto: UpdateComponentVersionDto) {
     const appCode = dto.appCode.trim();
     const componentCode = dto.componentCode.trim();
@@ -842,14 +989,24 @@ export class ComponentsService {
       declarations.set(code, deps);
     }
 
+    // 可选：显式声明主工程直接依赖的组件；其余组件只作为传递依赖出现
+    const directCodes = dto.appComponentCodes
+      ? new Set(
+          dto.appComponentCodes
+            .map((code) => code.trim())
+            .filter((code) => code && code !== app.code)
+        )
+      : null;
+
     const codes = Array.from(
       new Set([
         ...declarations.keys(),
-        ...Array.from(declarations.values()).flatMap((deps) => Array.from(deps))
+        ...Array.from(declarations.values()).flatMap((deps) => Array.from(deps)),
+        ...(directCodes ? Array.from(directCodes) : [])
       ])
     );
     const related = await this.prisma.app.findMany({
-      where: { code: { in: codes }, isComponent: true },
+      where: { code: { in: codes }, isComponent: true, status: "online" },
       orderBy: { createdAt: "asc" }
     });
     const componentByCode = new Map<string, (typeof related)[number]>();
@@ -861,9 +1018,12 @@ export class ComponentsService {
       }
     }
 
-    // 未在平台注册为组件的包直接跳过，由响应告知调用方
+    // 未注册或已下线的组件直接跳过，由响应告知调用方
     const skipped = new Set<string>();
     const edges: { appId: string; componentAppId: string }[] = [];
+    const linkToApp = (code: string) =>
+      directCodes ? directCodes.has(code) : true;
+
     for (const [code, depCodes] of declarations) {
       const component = componentByCode.get(code);
       if (!component) {
@@ -876,7 +1036,9 @@ export class ComponentsService {
         continue;
       }
 
-      edges.push({ appId: app.id, componentAppId: component.id });
+      if (linkToApp(code)) {
+        edges.push({ appId: app.id, componentAppId: component.id });
+      }
       for (const depCode of depCodes) {
         const dep = componentByCode.get(depCode);
         if (!dep) {
@@ -884,6 +1046,19 @@ export class ComponentsService {
           continue;
         }
         edges.push({ appId: component.id, componentAppId: dep.id });
+      }
+    }
+
+    // 直接依赖里未在 components 中声明的组件也要挂到主工程下
+    if (directCodes) {
+      for (const code of directCodes) {
+        if (declarations.has(code)) continue;
+        const component = componentByCode.get(code);
+        if (!component) {
+          skipped.add(code);
+          continue;
+        }
+        edges.push({ appId: app.id, componentAppId: component.id });
       }
     }
 
@@ -998,7 +1173,7 @@ export class ComponentsService {
 
   private async listRows(appId: string) {
     const rows = await this.prisma.appComponent.findMany({
-      where: { appId },
+      where: { appId, componentApp: { status: "online" } },
       include: { componentApp: { select: COMPONENT_APP_SELECT } },
       orderBy: { createdAt: "asc" }
     });

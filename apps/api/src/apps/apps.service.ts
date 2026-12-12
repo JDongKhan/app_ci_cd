@@ -17,6 +17,7 @@ type AppRecord = {
   artifactPattern: string | null;
   channels: string | null;
   isComponent: boolean;
+  status: string;
   branchesJson: string;
   marketConfigJson: string | null;
   machine: string;
@@ -154,6 +155,19 @@ export class AppsService {
     }
   }
 
+  async updateStatus(id: string, status: string) {
+    const exists = await this.prisma.app.findUnique({ where: { id } });
+    if (!exists) {
+      throw new NotFoundException("应用不存在");
+    }
+
+    const app = await this.prisma.app.update({
+      where: { id },
+      data: { status }
+    });
+    return this.sanitize(app);
+  }
+
   async remove(id: string) {
     const app = await this.prisma.app.findUnique({ where: { id } });
     if (!app) {
@@ -262,6 +276,7 @@ export class AppsService {
       artifactPattern: app.artifactPattern,
       channels: app.channels,
       isComponent: app.isComponent,
+      status: app.status,
       branches: this.parseBranches(app.branchesJson),
       marketConfig: app.marketConfigJson ?? "",
       machine: app.machine,

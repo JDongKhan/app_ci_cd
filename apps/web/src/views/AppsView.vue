@@ -11,6 +11,7 @@ import {
 } from "@/api/apps";
 import { getErrorMessage } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
+import AppIntegrationGuideDialog from "@/components/apps/AppIntegrationGuideDialog.vue";
 import type {
   AppBranches,
   AppPlatform,
@@ -52,6 +53,7 @@ const pageSize = ref(10);
 const total = ref(0);
 
 const dialogVisible = ref(false);
+const guideVisible = ref(false);
 const dialogMode = ref<"create" | "edit">("create");
 const dialogComponent = ref(false);
 const dialogParentId = ref<string | null>(null);
@@ -341,6 +343,7 @@ async function removeChild(child: AppRecord) {
       </div>
       <div class="head-actions">
         <el-button :icon="Refresh" @click="load">刷新</el-button>
+        <el-button @click="guideVisible = true">接入引导</el-button>
         <el-button
           v-if="auth.hasPermission('app_edit')"
           type="primary"
@@ -668,6 +671,8 @@ async function removeChild(child: AppRecord) {
         <el-button @click="detailVisible = false">关闭</el-button>
       </template>
     </el-dialog>
+
+    <AppIntegrationGuideDialog v-model="guideVisible" />
   </div>
 </template>
 

@@ -1,0 +1,20 @@
+name: demo_mine
+description: 我的业务模块
+publish_to: "none"
+version: 1.0.0
+resolution: workspace
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+# ShipFlow 接入标识：组件从各自 pubspec 读取
+shipflow:
+  code: com.demo.mine
+  name: 我的
+  repo: git@example.com:demo/demo_mine.git
+
+dependencies:
+  flutter:
+    sdk: flutter
+  demo_base_widgets:
+    path: ../base_widgets
