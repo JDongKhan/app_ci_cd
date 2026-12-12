@@ -13,6 +13,7 @@ import {
   taskStatusLabel
 } from "../common/task-status";
 import { PrismaService } from "../prisma/prisma.service";
+import { PipelinesService } from "../pipelines/pipelines.service";
 import {
   CreateRequirementDto,
   UpdateRequirementDelegatesDto,
@@ -105,6 +106,8 @@ type RelatedRequirementRow = Prisma.RequirementGetPayload<{
   select: typeof RELATED_REQUIREMENT_SELECT;
 }>;
 
+type TaskPipelineView = Awaited<ReturnType<PipelinesService["listByTask"]>>[number];
+
 type RequirementQuery = {
   keyword?: string;
   priority?: string;
@@ -117,7 +120,10 @@ type RequirementQuery = {
 
 @Injectable()
 export class RequirementsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pipelinesService: PipelinesService
+  ) {}
 
   async list(query: RequirementQuery) {
     const where = this.buildWhere(query);
@@ -289,7 +295,13 @@ export class RequirementsService {
       orderBy: { createdAt: "desc" }
     });
 
-    return requirements.map((item) => this.sanitize(item));
+    // 首页「我的需求」需要在需求下展示任务流水并直接操作，这里带上完整流水状态
+    const taskIds = requirements.flatMap((item) =>
+      item.tasks.map((task) => task.id)
+    );
+    const taskPipelines = await this.pipelinesService.listByTasks(taskIds);
+
+    return requirements.map((item) => this.sanitize(item, taskPipelines));
   }
 
   async ownerOptions() {
@@ -830,7 +842,10 @@ export class RequirementsService {
     };
   }
 
-  private sanitize(requirement: RequirementWithPeople) {
+  private sanitize(
+    requirement: RequirementWithPeople,
+    taskPipelines?: Map<string, TaskPipelineView[]>
+  ) {
     const summary = summarizeRequirement(requirement.tasks);
     type RelatedRow = RequirementWithPeople["outgoingLinks"][number]["relatedRequirement"];
     const relatedMap = new Map<string, RelatedRow>();
@@ -889,7 +904,8 @@ export class RequirementsService {
           estimatedHours: task.estimatedHours,
           overdueType: taskOverdueType(task),
           pipelineCount: pipelines.length,
-          progress: averageProgress(pipelines)
+          progress: averageProgress(pipelines),
+          ...(taskPipelines ? { pipelines: taskPipelines.get(task.id) ?? [] } : {})
         };
       })
     };

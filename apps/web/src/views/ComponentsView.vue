@@ -148,21 +148,48 @@ const dependencySyncSample = computed(() =>
   )
 );
 
+const pubspecConfigSample = `shipflow:
+  app_code: com.travel.home`;
+
 const syncScript = computed(() => `#!/usr/bin/env bash
-# 组件标识由各项目自行提供，这里直接按项目标识提交依赖
+# Flutter 组件在 pubspec.yaml 中配置项目标识：
+# shipflow:
+#   app_code: com.travel.home
+# 依赖：yq（读取 pubspec）、jq（拼装 JSON）、curl
 set -euo pipefail
 
 API_URL="\${SHIPFLOW_URL:?请设置 SHIPFLOW_URL，例如 https://shipflow.example.com}"
+APP_CODE="\${APP_CODE:-${selectedApp.value?.code ?? "com.travel.overseas.app"}}"
+
+app_code_of() {
+  yq e '.shipflow.app_code // ""' "$1"
+}
+
+items=""
+while IFS= read -r file; do
+  code=$(app_code_of "$file")
+  [ -z "$code" ] && continue
+  dir=$(dirname "$file")
+
+  # 组件通过 path 依赖的其他组件的项目标识
+  deps="[]"
+  while IFS= read -r rel; do
+    [ -z "$rel" ] && continue
+    dep_file=$(cd "$dir/$rel" 2>/dev/null && pwd)/pubspec.yaml || continue
+    [ -f "$dep_file" ] || continue
+    dep_code=$(app_code_of "$dep_file")
+    [ -z "$dep_code" ] && continue
+    deps=$(jq -c --arg c "$dep_code" '. + [$c]' <<<"$deps")
+  done < <(yq e '.dependencies // {} | to_entries[] | select((.value | type) == "!!map" and (.value | has("path"))) | .value.path' "$file")
+
+  item=$(jq -cn --arg code "$code" --argjson deps "$deps" \\
+    '{componentCode: $code, dependencyCodes: $deps}')
+  items="\${items:+,}$item"
+done < <(find . -name pubspec.yaml -not -path "*/build/*" -not -path "*/.dart_tool/*")
 
 curl -fsS -X POST "$API_URL/api/components/dependencies" \\
   -H "Content-Type: application/json" \\
-  -d '{
-    "appCode": "${selectedApp.value?.code ?? "com.travel.overseas.app"}",
-    "components": [
-      { "componentCode": "com.travel.home", "dependencyCodes": ["com.travel.foundation"] },
-      { "componentCode": "com.travel.foundation", "dependencyCodes": [] }
-    ]
-  }'`);
+  -d "{\\"appCode\\":\\"$APP_CODE\\",\\"components\\":[$items]}"`);
 
 function formatDateTime(value: string): string {
   if (!value) return "—";
@@ -622,11 +649,16 @@ Content-Type: application/json
 
 {{ dependencySyncSample }}</pre>
       <p class="api-hint">
-        componentCode 与 dependencyCodes 都是组件的「项目标识」（应用配置里的 code，如 com.travel.home），
+        componentCode 与 dependencyCodes 都是组件的「项目标识」（应用配置里的 code，即 pubspec.yaml 中的 shipflow.app_code），
         不是 pubspec 包名；未在平台注册的标识会被跳过，并出现在响应的 skipped 中。
       </p>
 
-      <p class="api-hint api-hint-gap">脚本示例（组件标识由各项目自行提供）：</p>
+      <p class="api-hint api-hint-gap">
+        Flutter 组件在 pubspec.yaml 中配置项目标识后，脚本会自动读取并生成依赖清单：
+      </p>
+      <pre class="api-code">{{ pubspecConfigSample }}</pre>
+
+      <p class="api-hint api-hint-gap">脚本示例（扫描项目中所有 pubspec.yaml，未配置项目标识的模块会自动忽略）：</p>
       <pre class="api-code script-code">{{ syncScript }}</pre>
       <p class="api-hint">
         执行后返回当前应用的组件树与本次新增数量（added），可在组件列表或依赖图里确认结果。

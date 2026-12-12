@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { PipelinesModule } from "../pipelines/pipelines.module";
 import {
   MyRequirementsController,
   RequirementsController
@@ -6,6 +7,7 @@ import {
 import { RequirementsService } from "./requirements.service";
 
 @Module({
+  imports: [PipelinesModule],
   controllers: [RequirementsController, MyRequirementsController],
   providers: [RequirementsService]
 })

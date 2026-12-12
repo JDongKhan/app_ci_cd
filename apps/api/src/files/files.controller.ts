@@ -106,11 +106,18 @@ export class FilesController {
 
     res.setHeader("Content-Type", file.mimeType);
     res.setHeader("Content-Length", stat.size);
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${encodeURIComponent(file.originalName)}"`
-    );
+    res.setHeader("Content-Disposition", contentDisposition(file.originalName));
 
     createReadStream(fullPath).pipe(res);
   }
+}
+
+// 中文文件名按 RFC 5987 输出，避免手机浏览器下载后文件名乱码
+function contentDisposition(fileName: string): string {
+  const fallback = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  const encoded = encodeURIComponent(fileName).replace(
+    /['()!*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }

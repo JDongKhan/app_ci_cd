@@ -526,10 +526,11 @@ async function removeChild(child: AppRecord) {
               v-model="form.artifactPattern"
               type="textarea"
               :rows="3"
-              placeholder="每行一个 glob，例如：&#10;build/**/*.apk&#10;download/**/*.apk"
+              placeholder="每行一个 glob，例如：&#10;build/**/*.apk&#10;build/**/*.txt&#10;build/symbols/**"
             />
             <span class="field-hint">
-              支持多个匹配规则，每行一个（也可用逗号分隔）；留空时按产物类型使用默认规则。
+              支持多个匹配规则，每行一个（也可用逗号分隔），可匹配任意格式（如 apk、txt、zip、符号文件等）；
+              留空时按产物类型使用默认规则。
             </span>
           </el-form-item>
 

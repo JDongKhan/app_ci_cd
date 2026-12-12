@@ -2,10 +2,8 @@
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Refresh } from "@element-plus/icons-vue";
-import QRCode from "qrcode";
 import { listApps } from "@/api/apps";
 import {
-  artifactDownloadUrl,
   cleanupArtifacts,
   getPublishOptions,
   listArtifactTriggerers,
@@ -16,6 +14,7 @@ import {
 import { cancelBuild } from "@/api/builds";
 import { getErrorMessage } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
+import ArtifactDownloadDialog from "@/components/artifacts/ArtifactDownloadDialog.vue";
 import BuildLogDialog from "@/components/builds/BuildLogDialog.vue";
 import type { AppRecord, BuildRecord } from "@/types";
 
@@ -32,7 +31,8 @@ const filters = reactive({
 });
 const logVisible = ref(false);
 const activeBuild = ref<BuildRecord | null>(null);
-const qrCodes = ref<Record<string, string>>({});
+const artifactVisible = ref(false);
+const artifactBuild = ref<BuildRecord | null>(null);
 const page = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
@@ -147,8 +147,9 @@ function openLog(build: BuildRecord) {
   logVisible.value = true;
 }
 
-function download(artifactId: string) {
-  window.open(artifactDownloadUrl(artifactId), "_blank");
+function openArtifacts(row: BuildRecord) {
+  artifactBuild.value = row;
+  artifactVisible.value = true;
 }
 
 function canPublish(row: BuildRecord): boolean {
@@ -251,22 +252,6 @@ async function cleanupExpired() {
   }
 }
 
-async function ensureQrCode(artifactId: string) {
-  if (qrCodes.value[artifactId]) return;
-
-  try {
-    // 下载地址可能是相对路径（开发环境走代理），二维码需要完整链接才能被手机识别
-    const link = new URL(artifactDownloadUrl(artifactId), window.location.origin).href;
-    const dataUrl = await QRCode.toDataURL(link, {
-      width: 180,
-      margin: 1
-    });
-    qrCodes.value = { ...qrCodes.value, [artifactId]: dataUrl };
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, "生成二维码失败"));
-  }
-}
-
 onMounted(() => {
   loadOptions();
   load();
@@ -283,7 +268,7 @@ onBeforeUnmount(() => {
       <div>
         <h1>打包产物</h1>
         <p class="sub">
-          已入库产物可下载；正在打包与打包失败的构建也在列表里，点行看详情与打包日志。
+          已入库产物可点「产物」查看文件列表，按需单个或批量下载；正在打包与打包失败的构建也在列表里，点行看详情与打包日志。
         </p>
       </div>
       <div class="head-actions">
@@ -405,7 +390,7 @@ onBeforeUnmount(() => {
           <template #default="{ row }">{{ formatDuration(row.durationMs) }}</template>
         </el-table-column>
 
-        <el-table-column label="" width="300" align="right">
+        <el-table-column label="" width="220" align="right">
           <template #default="{ row }">
             <el-button
               v-if="row.status === 'running'"
@@ -417,31 +402,14 @@ onBeforeUnmount(() => {
             >
               取消
             </el-button>
-            <template v-else-if="row.artifacts.length">
-              <el-button size="small" type="primary" @click="download(row.artifacts[0].id)">
-                下载
-              </el-button>
-              <el-popover
-                placement="left"
-                :width="200"
-                trigger="click"
-                @show="ensureQrCode(row.artifacts[0].id)"
-              >
-                <template #reference>
-                  <el-button size="small">二维码</el-button>
-                </template>
-                <div class="qr-box">
-                  <img
-                    v-if="qrCodes[row.artifacts[0].id]"
-                    :src="qrCodes[row.artifacts[0].id]"
-                    class="qr-img"
-                    alt="产物下载二维码"
-                  />
-                  <span v-else class="muted-text">生成中…</span>
-                  <p class="qr-hint">扫码下载产物</p>
-                </div>
-              </el-popover>
-            </template>
+            <el-button
+              v-else-if="row.artifacts.length"
+              size="small"
+              type="primary"
+              @click="openArtifacts(row)"
+            >
+              产物<span v-if="row.artifacts.length > 1">（{{ row.artifacts.length }}）</span>
+            </el-button>
             <el-button v-if="canPublish(row)" size="small" type="success" @click="openPublish(row)">
               发布
             </el-button>
@@ -471,6 +439,16 @@ onBeforeUnmount(() => {
     </section>
 
     <BuildLogDialog v-model="logVisible" :build="activeBuild" />
+
+    <ArtifactDownloadDialog
+      v-model="artifactVisible"
+      :artifacts="artifactBuild?.artifacts ?? []"
+      :subtitle="
+        artifactBuild
+          ? `${artifactBuild.pipeline.name} · ${artifactBuild.versionName || '—'} · #${artifactBuild.buildNumber}`
+          : ''
+      "
+    />
 
     <el-dialog
       v-model="publishVisible"
@@ -615,27 +593,6 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   color: var(--muted);
   font-size: 10.5px;
-}
-
-.qr-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 0;
-}
-
-.qr-img {
-  width: 180px;
-  height: 180px;
-  border-radius: 6px;
-  background: #fff;
-}
-
-.qr-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11.5px;
 }
 
 .empty-card {

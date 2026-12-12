@@ -15,6 +15,11 @@ export async function createPipeline(
   return data;
 }
 
+export async function getPipeline(id: string): Promise<Pipeline> {
+  const { data } = await http.get<Pipeline>(`/pipelines/${id}`);
+  return data;
+}
+
 export async function deletePipeline(id: string): Promise<void> {
   await http.delete(`/pipelines/${id}`);
 }

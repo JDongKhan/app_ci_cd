@@ -298,6 +298,7 @@ export interface TaskSummary {
   overdueType: OverdueType;
   pipelineCount: number;
   progress: number;
+  pipelines?: Pipeline[];
 }
 
 export interface TaskCommit {

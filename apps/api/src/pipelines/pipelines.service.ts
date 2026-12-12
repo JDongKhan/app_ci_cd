@@ -95,6 +95,8 @@ type PipelineLatestBuild = {
   createdAt: Date;
 };
 
+type PipelineView = Awaited<ReturnType<PipelinesService["listByTask"]>>[number];
+
 @Injectable()
 export class PipelinesService {
   constructor(
@@ -118,6 +120,30 @@ export class PipelinesService {
     return pipelines.map((pipeline) =>
       this.serialize(pipeline, latest.get(pipeline.id) ?? null)
     );
+  }
+
+  // 批量查询多个任务的流水，供首页「我的需求」一次取回完整流水状态
+  async listByTasks(taskIds: string[]): Promise<Map<string, PipelineView[]>> {
+    const grouped = new Map<string, PipelineView[]>();
+    if (!taskIds.length) return grouped;
+
+    const pipelines = await this.prisma.pipeline.findMany({
+      where: { taskId: { in: taskIds } },
+      include: PIPELINE_INCLUDE,
+      orderBy: { createdAt: "asc" }
+    });
+
+    const latest = await this.latestBuildsFor(
+      pipelines.map((pipeline) => ({ id: pipeline.id, status: pipeline.status }))
+    );
+
+    for (const pipeline of pipelines) {
+      const list = grouped.get(pipeline.taskId) ?? [];
+      list.push(this.serialize(pipeline, latest.get(pipeline.id) ?? null));
+      grouped.set(pipeline.taskId, list);
+    }
+
+    return grouped;
   }
 
   async create(taskId: string, dto: CreatePipelineDto) {

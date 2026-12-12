@@ -17,6 +17,16 @@ export interface UploadedFileInfo {
   filename: string;
 }
 
+// busboy 默认按 latin1 解析 multipart 文件名，中文文件名会乱码，这里还原为 UTF-8
+export function decodeUploadFileName(name: string): string {
+  // 已正确解码的名字一定会包含 > 0xFF 的字符（中文、日文等），无需处理
+  if ([...name].some((char) => char.charCodeAt(0) > 0xff)) return name;
+  if (!/[\u0080-\u00ff]/.test(name)) return name;
+
+  const decoded = Buffer.from(name, "latin1").toString("utf8");
+  return decoded.includes("\ufffd") ? name : decoded;
+}
+
 // 统一使用 POSIX 形式的相对目录，根目录用空串表示
 export function normalizeDir(value?: string | null): string {
   const raw = (value ?? "").trim().replace(/\\/g, "/");
@@ -98,7 +108,7 @@ export class FilesService {
         await this.prisma.fileAsset.create({
           data: {
             folderPath,
-            originalName: path.basename(file.originalname),
+            originalName: decodeUploadFileName(path.basename(file.originalname)),
             storedName: file.filename,
             mimeType: file.mimetype || "application/octet-stream",
             sizeBytes: file.size,

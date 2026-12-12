@@ -1,39 +1,30 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ArrowLeft, Delete, Document, Edit, Plus } from "@element-plus/icons-vue";
 import { deleteTask, getTask, listTaskCommits } from "@/api/tasks";
-import {
-  advanceTaskStatus,
-  deletePipeline,
-  fetchPipelineDependencies,
-  mergePipeline,
-  resolvePipeline,
-  testReject,
-  verifyPipeline
-} from "@/api/pipelines";
-import { cancelBuild, cancelPipelineBuild, listTaskBuilds, qaVerdict, triggerBuild } from "@/api/builds";
-import { artifactDownloadUrl } from "@/api/artifacts";
+import { advanceTaskStatus } from "@/api/pipelines";
+import { cancelBuild, listTaskBuilds } from "@/api/builds";
 import { getErrorMessage } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
 import { PRIORITY_META, TASK_STATUS_META } from "@/config/tasks";
 import {
   PIPELINE_STAGES,
-  isConflictStatus,
+  failedQaBuild,
   pipelineStatusClass
 } from "@/config/pipelines";
 import TaskFormDialog from "@/components/tasks/TaskFormDialog.vue";
 import PipelineFormDialog from "@/components/pipelines/PipelineFormDialog.vue";
+import PipelineActions from "@/components/pipelines/PipelineActions.vue";
+import ArtifactDownloadDialog from "@/components/artifacts/ArtifactDownloadDialog.vue";
 import BuildLogDialog from "@/components/builds/BuildLogDialog.vue";
 import CommitDiffDialog from "@/components/tasks/CommitDiffDialog.vue";
 import CommitListDialog from "@/components/tasks/CommitListDialog.vue";
 import type {
   AppOperation,
-  AppOperationWaiting,
   BuildRecord,
   Pipeline,
-  PipelineDependencyCheck,
   TaskCommit,
   TaskDetail
 } from "@/types";
@@ -56,27 +47,17 @@ const loading = ref(false);
 const activeTab = ref("overview");
 const editVisible = ref(false);
 const pipelineVisible = ref(false);
-const actingPipelineId = ref("");
 const builds = ref<BuildRecord[]>([]);
-const buildingPipelineId = ref("");
 const buildLogVisible = ref(false);
 const activeBuild = ref<BuildRecord | null>(null);
-const buildDialogVisible = ref(false);
-const buildTarget = ref<Pipeline | null>(null);
-const buildForm = reactive({
-  versionName: "",
-  buildNumber: 1,
-  channel: ""
-});
-const buildDependencies = ref<PipelineDependencyCheck | null>(null);
-const dependenciesLoading = ref(false);
+const artifactVisible = ref(false);
+const artifactBuild = ref<BuildRecord | null>(null);
 const pipelineCommits = ref<Record<string, TaskCommit[]>>({});
 const commitListVisible = ref(false);
 const commitListPipeline = ref<Pipeline | null>(null);
 const commitDiffVisible = ref(false);
 const activeCommitSha = ref("");
 const activeCommitPipelineId = ref("");
-const cancelingPipelineId = ref("");
 const cancelingBuildId = ref("");
 let buildsTimer: ReturnType<typeof setInterval> | null = null;
 let operationsTimer: ReturnType<typeof setInterval> | null = null;
@@ -116,34 +97,6 @@ const canEditTask = computed(() => {
   return task.value.owner.id === user.id || user.level !== "l1";
 });
 
-const MERGE_PERMISSION: Record<string, string> = {
-  qa: "merge_qa",
-  uat: "merge_uat",
-  release: "merge_release",
-  master: "merge_master"
-};
-
-const MERGE_ALLOWED: Record<string, string[]> = {
-  qa: ["none", "dev_merged"],
-  uat: ["dev_passed"],
-  release: ["testing"],
-  master: ["release_verified"]
-};
-
-const CONFLICT_STAGE: Record<string, string> = {
-  dev_conflict: "qa",
-  test_conflict: "uat",
-  release_conflict: "release",
-  accept_conflict: "master"
-};
-
-const MERGE_LABEL: Record<string, string> = {
-  qa: "合并 QA",
-  uat: "合并 UAT",
-  release: "合并 Release",
-  master: "合回 master"
-};
-
 function formatDate(value: string | null): string {
   if (!value) return "—";
   return new Date(value).toLocaleDateString("zh-CN");
@@ -165,43 +118,6 @@ function mergedStagesOf(commit: TaskCommit) {
 
 function canRoleAct(role: string): boolean {
   return auth.isAdmin || auth.user?.role === role;
-}
-
-function canMerge(pipeline: Pipeline, stage: string): boolean {
-  if (!auth.hasPermission(MERGE_PERMISSION[stage])) return false;
-
-  if (stage === "qa") {
-    if (pipeline.status === "none") return true;
-    // 自测不通过 / 打包失败后需要先重新合并 QA；合并完成后才显示打包
-    if (pipeline.status === "dev_merged") {
-      return Boolean(pipeline.rework) || failedQaBuild(pipeline);
-    }
-    if (pipeline.status === "dev_built") return failedQaBuild(pipeline);
-    return false;
-  }
-
-  if (stage === "uat") {
-    return pipeline.status === "dev_passed" && taskStatus.value === "testing";
-  }
-
-  if (stage === "release") {
-    return (
-      pipeline.status === "testing" &&
-      taskStatus.value === "release" &&
-      pipeline.latestBuild?.status === "success"
-    );
-  }
-
-  if (stage === "master") {
-    return pipeline.status === "release_verified" && taskStatus.value === "release";
-  }
-
-  return MERGE_ALLOWED[stage].includes(pipeline.status);
-}
-
-function canResolve(pipeline: Pipeline): boolean {
-  const stage = CONFLICT_STAGE[pipeline.status];
-  return Boolean(stage) && auth.hasPermission(MERGE_PERMISSION[stage]);
 }
 
 function openConflict(pipeline: Pipeline) {
@@ -228,88 +144,12 @@ function recentMerges(pipeline: Pipeline) {
   return pipeline.merges.slice(-RECENT_MERGE_LIMIT);
 }
 
-// 最近一次 QA 打包失败且仍对应当前 QA 合并；失败后重新合并过即视为过期，可以再打包
-function failedQaBuild(pipeline: Pipeline): boolean {
-  const latest = pipeline.latestBuild;
-  if (!latest || latest.stage !== "qa" || latest.status !== "failed") return false;
-
-  const qaMerges = pipeline.merges.filter(
-    (merge) => merge.stage === "qa" && !merge.invalidatedAt
-  );
-  if (!qaMerges.length) return true;
-
-  const latestMerge = qaMerges[qaMerges.length - 1];
-  if (new Date(latestMerge.mergedAt).getTime() > new Date(latest.createdAt).getTime()) {
-    return false;
-  }
-
-  return !(
-    latestMerge.sha &&
-    latest.mergeSha &&
-    latest.mergeSha !== latestMerge.sha
-  );
-}
-
-const BUILD_LABEL: Record<string, string> = {
-  dev_merged: "打包 QA",
-  dev_built: "重新打包",
-  testing: "打包 UAT",
-  release_check: "打包 Release"
-};
-
-function buildStageFor(pipeline: Pipeline): string | null {
-  if (
-    pipeline.status === "dev_merged" &&
-    !pipeline.rework &&
-    !failedQaBuild(pipeline)
-  ) {
-    return "qa";
-  }
-  if (pipeline.status === "testing" && taskStatus.value === "testing") return "uat";
-  if (pipeline.status === "release_check") return "release";
-  return null;
-}
-
-function canBuild(pipeline: Pipeline): boolean {
-  const stage = buildStageFor(pipeline);
-  if (!stage || !auth.hasPermission("build_run")) return false;
-
-  const stageRole = stage === "qa" ? "dev" : "qa";
-  return auth.isAdmin || auth.user?.role === stageRole;
-}
-
 function isBuildRunning(pipeline: Pipeline): boolean {
   return pipeline.latestBuild?.status === "running";
 }
 
 function latestBuildFailed(pipeline: Pipeline): boolean {
   return pipeline.latestBuild?.status === "failed";
-}
-
-function canVerdict(pipeline: Pipeline): boolean {
-  return (
-    pipeline.status === "dev_built" &&
-    pipeline.latestBuild?.status === "success" &&
-    auth.hasPermission("build_run") &&
-    (auth.isAdmin || auth.user?.role === "dev")
-  );
-}
-
-function canRejectTest(pipeline: Pipeline): boolean {
-  return (
-    pipeline.status === "testing" &&
-    taskStatus.value === "testing" &&
-    auth.hasPermission("test_run")
-  );
-}
-
-function canVerify(pipeline: Pipeline): boolean {
-  return (
-    pipeline.status === "release_check" &&
-    taskStatus.value === "release" &&
-    pipeline.latestBuild?.status === "success" &&
-    auth.hasPermission("verify")
-  );
 }
 
 async function loadBuilds() {
@@ -360,12 +200,6 @@ function openCommitList(pipeline: Pipeline) {
   commitListVisible.value = true;
 }
 
-function isWaitingResult(value: unknown): value is AppOperationWaiting {
-  return Boolean(
-    value && typeof value === "object" && (value as { waiting?: boolean }).waiting
-  );
-}
-
 function activeOperation(pipeline: Pipeline): AppOperation | null {
   const operation = pipeline.operation;
   return operation && (operation.status === "queued" || operation.status === "running")
@@ -375,41 +209,6 @@ function activeOperation(pipeline: Pipeline): AppOperation | null {
 
 function isPipelineBusy(pipeline: Pipeline): boolean {
   return Boolean(activeOperation(pipeline));
-}
-
-function operationLabel(operation: AppOperation | null): string {
-  return operation?.status === "queued" ? "排队中" : "执行中";
-}
-
-function canCancelBuild(pipeline: Pipeline): boolean {
-  return (
-    pipeline.latestBuild?.status === "running" ||
-    activeOperation(pipeline)?.type === "build"
-  );
-}
-
-async function cancelPipelineBuildAction(pipeline: Pipeline) {
-  try {
-    await ElMessageBox.confirm(
-      `确认取消流水「${pipeline.name}」的打包任务？`,
-      "取消打包",
-      { type: "warning", confirmButtonText: "取消打包", cancelButtonText: "返回" }
-    );
-  } catch {
-    return;
-  }
-
-  cancelingPipelineId.value = pipeline.id;
-  try {
-    await cancelPipelineBuild(pipeline.id);
-    ElMessage.success("打包已取消");
-    await load();
-    await loadBuilds();
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, "取消打包失败"));
-  } finally {
-    cancelingPipelineId.value = "";
-  }
 }
 
 async function cancelBuildRecord(row: BuildRecord) {
@@ -499,24 +298,9 @@ async function onPipelineSaved() {
   await load();
 }
 
-async function removePipeline(pipeline: Pipeline) {
-  try {
-    await ElMessageBox.confirm(
-      `确认删除流水「${pipeline.name}」（分支 ${pipeline.branch}）？删除后该流水的合并与打包记录一并移除。`,
-      "删除流水",
-      { type: "warning", confirmButtonText: "删除", cancelButtonText: "取消" }
-    );
-  } catch {
-    return;
-  }
-
-  try {
-    await deletePipeline(pipeline.id);
-    ElMessage.success("流水已删除");
-    await load();
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, "删除流水失败"));
-  }
+async function reload() {
+  await load();
+  await loadBuilds();
 }
 
 async function advance() {
@@ -540,55 +324,6 @@ async function advance() {
   }
 }
 
-async function doMerge(pipeline: Pipeline, stage: "qa" | "uat" | "release" | "master") {
-  actingPipelineId.value = pipeline.id;
-  try {
-    const result = await mergePipeline(pipeline.id, stage);
-    if (isWaitingResult(result)) {
-      ElMessage.info(`${MERGE_LABEL[stage]}已加入等待队列`);
-      await load();
-      return;
-    }
-    ElMessage.success(`${MERGE_LABEL[stage]}完成`);
-    await load();
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, `${MERGE_LABEL[stage]}失败`));
-    await load();
-  } finally {
-    actingPipelineId.value = "";
-  }
-}
-
-async function resolve(pipeline: Pipeline) {
-  actingPipelineId.value = pipeline.id;
-  try {
-    const result = await resolvePipeline(pipeline.id);
-    if (isWaitingResult(result)) {
-      ElMessage.info("已解决冲突 · 合并已加入等待队列");
-      await load();
-      return;
-    }
-    ElMessage.success("冲突已解决并完成合并");
-    await load();
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, "解决冲突失败"));
-    await load();
-  } finally {
-    actingPipelineId.value = "";
-  }
-}
-
-function parseChannels(raw: string | null | undefined): string[] {
-  return (raw ?? "")
-    .split(/[,，]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-const buildChannelOptions = computed(() =>
-  buildTarget.value ? parseChannels(buildTarget.value.app.channels) : []
-);
-
 const appPipelines = computed(
   () => task.value?.pipelines.filter((pipeline) => !pipeline.app.isComponent) ?? []
 );
@@ -600,138 +335,12 @@ const orderedPipelines = computed(() => [
   ...componentPipelines.value
 ]);
 
-// 依赖未就绪或仍在加载时禁止提交打包
-const buildDependenciesBlocked = computed(
-  () =>
-    dependenciesLoading.value ||
-    (buildDependencies.value ? !buildDependencies.value.satisfied : false)
-);
-
-const buildDialogTitle = computed(() => {
-  if (!buildTarget.value) return "打包参数";
-  const stage = buildStageFor(buildTarget.value);
-  const label =
-    stage === "qa" ? "QA" : stage === "uat" ? "UAT" : stage === "release" ? "Release" : "";
-  return label ? `打包 ${label}` : "打包参数";
-});
-
-function openBuildDialog(pipeline: Pipeline) {
-  buildTarget.value = pipeline;
-  const last = pipeline.latestBuild;
-  const channels = parseChannels(pipeline.app.channels);
-  buildForm.versionName = last?.versionName || "1.0.0";
-  buildForm.buildNumber = (last?.buildNumber ?? 0) + 1;
-  buildForm.channel =
-    last?.channel && channels.includes(last.channel) ? last.channel : channels[0] ?? "";
-
-  buildDependencies.value = null;
-  const stage = buildStageFor(pipeline);
-  if (stage) {
-    void loadBuildDependencies(pipeline.id, stage);
-  }
-
-  buildDialogVisible.value = true;
-}
-
-async function loadBuildDependencies(pipelineId: string, stage: string) {
-  dependenciesLoading.value = true;
-  try {
-    buildDependencies.value = await fetchPipelineDependencies(pipelineId, stage);
-  } catch (error) {
-    buildDependencies.value = null;
-    ElMessage.error(getErrorMessage(error, "加载依赖组件状态失败"));
-  } finally {
-    dependenciesLoading.value = false;
-  }
-}
-
-function submitBuildDialog() {
-  if (!buildTarget.value) return;
-
-  if (!buildForm.versionName.trim()) {
-    ElMessage.warning("请填写版本号");
-    return;
-  }
-
-  if (!Number.isInteger(buildForm.buildNumber) || buildForm.buildNumber < 1) {
-    ElMessage.warning("请填写正确的 Build 号");
-    return;
-  }
-
-  if (buildChannelOptions.value.length && !buildForm.channel) {
-    ElMessage.warning("请选择渠道");
-    return;
-  }
-
-  if (buildDependenciesBlocked.value) {
-    ElMessage.warning(
-      dependenciesLoading.value ? "正在检查依赖组件状态" : "依赖组件未就绪，暂不能打包"
-    );
-    return;
-  }
-
-  void build(buildTarget.value);
-}
-
-async function build(pipeline: Pipeline) {
-  buildingPipelineId.value = pipeline.id;
-  try {
-    const record = await triggerBuild(pipeline.id, {
-      versionName: buildForm.versionName.trim(),
-      buildNumber: buildForm.buildNumber,
-      channel: buildForm.channel
-    });
-    if (isWaitingResult(record)) {
-      ElMessage.info("打包已加入等待队列");
-      buildDialogVisible.value = false;
-      await load();
-      return;
-    }
-    ElMessage.success("已进入打包队列");
+async function onPipelineBuilt(record: BuildRecord | null) {
+  if (record) {
     activeBuild.value = record;
     buildLogVisible.value = true;
-    buildDialogVisible.value = false;
-    await load();
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, "触发打包失败"));
-  } finally {
-    buildingPipelineId.value = "";
   }
-}
-
-async function verdict(pipeline: Pipeline, pass: boolean) {
-  let reason = "";
-
-  if (!pass) {
-    try {
-      const result = await ElMessageBox.prompt("请填写自测拒绝原因", "自测拒绝", {
-        confirmButtonText: "拒绝",
-        cancelButtonText: "取消",
-        inputPlaceholder: "例如 首页列表滚动卡顿"
-      });
-      reason = result.value || "自测拒绝";
-    } catch {
-      return;
-    }
-  } else {
-    try {
-      await ElMessageBox.confirm("确认 QA 包自测通过？", "自测通过", {
-        type: "info",
-        confirmButtonText: "通过",
-        cancelButtonText: "取消"
-      });
-    } catch {
-      return;
-    }
-  }
-
-  try {
-    await qaVerdict(pipeline.id, pass, reason || undefined);
-    ElMessage.success(pass ? "已标记自测通过" : "已拒绝并退回开发");
-    await load();
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, "自测判定失败"));
-  }
+  await reload();
 }
 
 function openBuildLog(record: BuildRecord) {
@@ -739,8 +348,9 @@ function openBuildLog(record: BuildRecord) {
   buildLogVisible.value = true;
 }
 
-function downloadArtifact(artifactId: string) {
-  window.open(artifactDownloadUrl(artifactId), "_blank");
+function openArtifacts(record: BuildRecord) {
+  artifactBuild.value = record;
+  artifactVisible.value = true;
 }
 
 function buildStatusClass(status: string): string {
@@ -758,63 +368,6 @@ function formatDuration(value: number | null): string {
   const minutes = seconds / 60;
   if (minutes < 60) return `${minutes.toFixed(1)}min`;
   return `${(minutes / 60).toFixed(1)}h`;
-}
-
-async function rejectTest(pipeline: Pipeline) {
-  let reason = "";
-  try {
-    const result = await ElMessageBox.prompt("请填写测试不通过原因", "测试不通过", {
-      confirmButtonText: "退回开发",
-      cancelButtonText: "取消",
-      inputPlaceholder: "例如 UAT 包登录态失效"
-    });
-    reason = result.value || "测试不通过";
-  } catch {
-    return;
-  }
-
-  try {
-    await testReject(pipeline.id, reason);
-    ElMessage.success("已退回开发，任务回到开发中");
-    await load();
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, "测试不通过操作失败"));
-  }
-}
-
-async function verify(pipeline: Pipeline, pass: boolean) {
-  let reason = "";
-
-  if (!pass) {
-    try {
-      const result = await ElMessageBox.prompt("请填写验证不通过原因", "验证不通过", {
-        confirmButtonText: "不通过",
-        cancelButtonText: "取消",
-        inputPlaceholder: "例如 Release 包闪退"
-      });
-      reason = result.value || "Release 验证不通过";
-    } catch {
-      return;
-    }
-  } else {
-    try {
-      await ElMessageBox.confirm("确认 Release 验证通过？", "验证通过", {
-        type: "info",
-        confirmButtonText: "通过",
-        cancelButtonText: "取消"
-      });
-    } catch {
-      return;
-    }
-  }
-
-  try {
-    await verifyPipeline(pipeline.id, pass, reason || undefined);
-    ElMessage.success(pass ? "Release 验证通过" : "已退回测试中");
-    await load();
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, "发布验证失败"));
-  }
 }
 
 function openRequirement() {
@@ -1059,121 +612,12 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="pipe-actions">
-                  <span v-if="activeOperation(pipeline)" class="pipe-operation">
-                    {{ operationLabel(activeOperation(pipeline)) }}
-                  </span>
-                  <el-button
-                    v-if="!isBuildRunning(pipeline) && canMerge(pipeline, 'qa')"
-                    size="small"
-                    type="primary"
-                    :loading="actingPipelineId === pipeline.id"
-                    :disabled="isPipelineBusy(pipeline)"
-                    @click="doMerge(pipeline, 'qa')"
-                  >
-                    {{
-                      pipeline.status === "dev_merged" || pipeline.status === "dev_built"
-                        ? "重新合并 QA"
-                        : "合并 QA"
-                    }}
-                  </el-button>
-                  <el-button
-                    v-if="isConflictStatus(pipeline.status) && canResolve(pipeline)"
-                    size="small"
-                    type="primary"
-                    :loading="actingPipelineId === pipeline.id"
-                    :disabled="isPipelineBusy(pipeline)"
-                    @click="resolve(pipeline)"
-                  >
-                    已解决冲突 · 合并
-                  </el-button>
-                  <el-button
-                    v-if="!isBuildRunning(pipeline) && canMerge(pipeline, 'uat')"
-                    size="small"
-                    type="primary"
-                    :loading="actingPipelineId === pipeline.id"
-                    :disabled="isPipelineBusy(pipeline)"
-                    @click="doMerge(pipeline, 'uat')"
-                  >
-                    合并 UAT
-                  </el-button>
-                  <el-button
-                    v-if="!isBuildRunning(pipeline) && canMerge(pipeline, 'release')"
-                    size="small"
-                    type="primary"
-                    :loading="actingPipelineId === pipeline.id"
-                    :disabled="isPipelineBusy(pipeline)"
-                    @click="doMerge(pipeline, 'release')"
-                  >
-                    合并 Release
-                  </el-button>
-                  <el-button
-                    v-if="!isBuildRunning(pipeline) && canMerge(pipeline, 'master')"
-                    size="small"
-                    type="primary"
-                    :loading="actingPipelineId === pipeline.id"
-                    :disabled="isPipelineBusy(pipeline)"
-                    @click="doMerge(pipeline, 'master')"
-                  >
-                    合回 master
-                  </el-button>
-
-                  <el-button
-                    v-if="canBuild(pipeline) && !isBuildRunning(pipeline)"
-                    size="small"
-                    :loading="buildingPipelineId === pipeline.id"
-                    :disabled="isPipelineBusy(pipeline)"
-                    @click="openBuildDialog(pipeline)"
-                  >
-                    {{ BUILD_LABEL[pipeline.status] }}
-                  </el-button>
-                  <template v-if="canVerdict(pipeline)">
-                    <el-button
-                      size="small"
-                      type="success"
-                      :disabled="isPipelineBusy(pipeline)"
-                      @click="verdict(pipeline, true)"
-                    >
-                      自测通过
-                    </el-button>
-                    <el-button
-                      size="small"
-                      type="danger"
-                      plain
-                      :disabled="isPipelineBusy(pipeline)"
-                      @click="verdict(pipeline, false)"
-                    >
-                      自测不通过
-                    </el-button>
-                  </template>
-
-                  <el-button
-                    v-if="!isBuildRunning(pipeline) && canRejectTest(pipeline)"
-                    size="small"
-                    type="danger"
-                    plain
-                    @click="rejectTest(pipeline)"
-                  >
-                    测试不通过
-                  </el-button>
-                  <template v-if="!isBuildRunning(pipeline) && canVerify(pipeline)">
-                    <el-button size="small" type="success" @click="verify(pipeline, true)">
-                      验证通过
-                    </el-button>
-                    <el-button size="small" type="danger" plain @click="verify(pipeline, false)">
-                      验证不通过
-                    </el-button>
-                  </template>
-
-                  <el-button
-                    v-if="canCancelBuild(pipeline)"
-                    size="small"
-                    type="danger"
-                    plain
-                    :loading="cancelingPipelineId === pipeline.id"
-                    @click="cancelPipelineBuildAction(pipeline)"
-                  >
-                    取消打包
-                  </el-button>
+                  <PipelineActions
+                    :pipeline="pipeline"
+                    :task-status="taskStatus"
+                    @refresh="reload"
+                    @built="onPipelineBuilt"
+                  />
 
                   <span v-if="isBuildRunning(pipeline)" class="stage-hint">
                     打包中 {{ pipeline.latestBuild?.progress ?? 0 }}%，请等待完成
@@ -1238,17 +682,6 @@ onBeforeUnmount(() => {
                   <span v-else-if="pipeline.status === 'done'" class="stage-hint">
                     流水已结束，可从构建记录查看日志
                   </span>
-                  <el-button
-                    v-permission="'pipe_create'"
-                    class="pipe-delete"
-                    size="small"
-                    type="danger"
-                    link
-                    :icon="Delete"
-                    @click="removePipeline(pipeline)"
-                  >
-                    删除流水
-                  </el-button>
                 </div>
 
                 <div v-if="pipeline.merges.length" class="merge-list">
@@ -1392,9 +825,9 @@ onBeforeUnmount(() => {
                     v-if="row.artifacts.length"
                     size="small"
                     type="primary"
-                    @click="downloadArtifact(row.artifacts[0].id)"
+                    @click="openArtifacts(row)"
                   >
-                    下载产物
+                    产物<span v-if="row.artifacts.length > 1">（{{ row.artifacts.length }}）</span>
                   </el-button>
                   <el-button size="small" @click="openBuildLog(row)">日志</el-button>
                 </template>
@@ -1410,6 +843,15 @@ onBeforeUnmount(() => {
       <TaskFormDialog v-model="editVisible" :task="task" @saved="onSaved" />
       <PipelineFormDialog v-model="pipelineVisible" :task="task" @saved="onPipelineSaved" />
       <BuildLogDialog v-model="buildLogVisible" :build="activeBuild" />
+      <ArtifactDownloadDialog
+        v-model="artifactVisible"
+        :artifacts="artifactBuild?.artifacts ?? []"
+        :subtitle="
+          artifactBuild
+            ? `${artifactBuild.pipeline.name} · ${artifactBuild.versionName || '—'} · #${artifactBuild.buildNumber}`
+            : ''
+        "
+      />
       <CommitListDialog
         v-model="commitListVisible"
         :task-id="taskId"
@@ -1423,120 +865,6 @@ onBeforeUnmount(() => {
         :pipeline-id="activeCommitPipelineId"
         :commit-sha="activeCommitSha"
       />
-
-      <el-dialog
-        v-model="buildDialogVisible"
-        :title="buildDialogTitle"
-        width="460px"
-        append-to-body
-        destroy-on-close
-      >
-        <div v-loading="dependenciesLoading" class="dependency-panel">
-          <div class="dependency-head">
-            <span>依赖组件</span>
-            <span
-              v-if="buildDependencies"
-              class="dependency-summary"
-              :class="buildDependencies.satisfied ? 'ok' : 'bad'"
-            >
-              {{
-                buildDependencies.satisfied
-                  ? "全部就绪"
-                  : `${buildDependencies.missing.length} 项未就绪`
-              }}
-            </span>
-          </div>
-          <p
-            v-if="buildDependencies && !buildDependencies.checked.length"
-            class="dependency-empty"
-          >
-            {{
-              buildDependencies.skipped.length
-                ? "依赖组件都还没有创建流水，已跳过校验。"
-                : "该应用没有依赖组件，可直接打包。"
-            }}
-          </p>
-          <div v-else-if="buildDependencies" class="dependency-list">
-            <div
-              v-for="item in buildDependencies.checked"
-              :key="item.appId"
-              class="dependency-row"
-              :class="{ bad: !item.satisfied }"
-            >
-              <div class="dependency-main">
-                <b>{{ item.name }}</b>
-                <span v-if="item.version" class="dependency-version">{{ item.version }}</span>
-                <span v-if="item.transitive" class="dependency-tag">间接依赖</span>
-              </div>
-              <div class="dependency-meta">
-                <template v-if="item.pipeline">
-                  {{ item.pipeline.statusLabel }} ·
-                  {{
-                    item.pipeline.scope === "task" ? "本任务" : item.pipeline.taskTitle
-                  }}
-                </template>
-                <template v-else>未创建流水</template>
-              </div>
-              <span class="dependency-state" :class="item.satisfied ? 'ok' : 'bad'">
-                {{ item.satisfied ? "就绪" : "未就绪" }}
-              </span>
-            </div>
-          </div>
-          <p
-            v-if="buildDependencies?.checked.length && buildDependencies.skipped.length"
-            class="dependency-empty"
-          >
-            另有 {{ buildDependencies.skipped.length }} 个依赖组件未创建流水，已跳过校验。
-          </p>
-        </div>
-
-        <el-form label-position="top">
-          <el-form-item label="版本号" required>
-            <el-input v-model="buildForm.versionName" placeholder="例如 3.2.0" />
-          </el-form-item>
-          <el-form-item label="Build 号" required>
-            <el-input-number
-              v-model="buildForm.buildNumber"
-              :min="1"
-              :step="1"
-              step-strictly
-              class="full-width"
-            />
-          </el-form-item>
-          <el-form-item label="渠道" :required="buildChannelOptions.length > 0">
-            <el-select
-              v-model="buildForm.channel"
-              class="full-width"
-              :placeholder="buildChannelOptions.length ? '选择渠道' : '应用未配置渠道'"
-              :disabled="!buildChannelOptions.length"
-            >
-              <el-option
-                v-for="channel in buildChannelOptions"
-                :key="channel"
-                :label="channel"
-                :value="channel"
-              />
-            </el-select>
-            <span v-if="!buildChannelOptions.length" class="field-hint">
-              应用配置里还没有渠道，可在「应用配置 → 编辑配置」中维护，多个用逗号隔开。
-            </span>
-          </el-form-item>
-        </el-form>
-        <p class="dialog-hint">
-          版本号、Build 号与渠道会注入构建脚本（VERSION_NAME / BUILD_NUMBER / CHANNEL）。
-        </p>
-        <template #footer>
-          <el-button @click="buildDialogVisible = false">取消</el-button>
-          <el-button
-            type="primary"
-            :loading="buildingPipelineId === buildTarget?.id"
-            :disabled="buildDependenciesBlocked"
-            @click="submitBuildDialog"
-          >
-            开始打包
-          </el-button>
-        </template>
-      </el-dialog>
     </template>
 
     <section v-else-if="!loading" class="empty-card">
@@ -2000,95 +1328,6 @@ onBeforeUnmount(() => {
 
 .build-failed-hint {
   color: #b91c1c;
-}
-
-.dependency-panel {
-  margin-bottom: 14px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #f7f9fc;
-  min-height: 44px;
-}
-
-.dependency-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-.dependency-summary.ok,
-.dependency-state.ok {
-  color: #15803d;
-}
-
-.dependency-summary.bad,
-.dependency-state.bad {
-  color: #b91c1c;
-}
-
-.dependency-empty {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.dependency-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.dependency-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: var(--panel-solid);
-  font-size: 11.5px;
-}
-
-.dependency-row.bad {
-  background: rgba(217, 79, 79, 0.06);
-}
-
-.dependency-main {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-}
-
-.dependency-version {
-  color: var(--muted);
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10.5px;
-}
-
-.dependency-tag {
-  padding: 0 5px;
-  border-radius: 4px;
-  background: rgba(30, 95, 208, 0.1);
-  color: #1a52b8;
-  font-size: 10px;
-}
-
-.dependency-meta {
-  flex: 0 0 auto;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.dependency-state {
-  flex: 0 0 auto;
-  font-size: 11px;
-  font-weight: 600;
 }
 
 .merge-list {
