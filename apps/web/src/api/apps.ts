@@ -1,5 +1,5 @@
 import { http } from "./http";
-import type { AppPayload, AppRecord, Paginated } from "@/types";
+import type { AppPayload, AppRecord, AppStatus, Paginated } from "@/types";
 
 export async function listApps(): Promise<AppRecord[]> {
   const { data } = await http.get<AppRecord[]>("/apps");
@@ -33,6 +33,14 @@ export async function createApp(payload: AppPayload): Promise<AppRecord> {
 
 export async function updateApp(id: string, payload: AppPayload): Promise<AppRecord> {
   const { data } = await http.put<AppRecord>(`/apps/${id}`, payload);
+  return data;
+}
+
+export async function updateAppStatus(
+  id: string,
+  status: AppStatus
+): Promise<AppRecord> {
+  const { data } = await http.put<AppRecord>(`/apps/${id}/status`, { status });
   return data;
 }
 

@@ -83,14 +83,17 @@ Content-Type: application/json
       <section class="guide-step">
         <h4><span class="step-no">2</span>同步组件依赖关系</h4>
         <p class="guide-note">
-          按宿主应用 <code>appCode</code> 提交组件及其依赖。接口只新增缺失的关系，不删除未声明的关系；未在平台注册的
-          code 会跳过并在 <code>skipped</code> 中返回。
+          按宿主应用 <code>appCode</code> 提交组件及其依赖。<code>appComponentCodes</code>
+          声明主工程直接依赖的组件，未列出的组件只作为传递依赖，不会生成主工程直连；
+          接口只新增缺失的关系，不删除未声明的关系；未注册或已下线的组件会跳过并在
+          <code>skipped</code> 中返回。
         </p>
         <pre class="code-block">POST {{ baseUrl }}/components/dependencies
 Content-Type: application/json
 
 {
   "appCode": "com.my.example",
+  "appComponentCodes": ["com.demo.order", "com.demo.mine", "com.demo.home"],
   "components": [
     { "componentCode": "com.demo.order", "dependencyCodes": ["com.demo.base_widgets"] },
     { "componentCode": "com.demo.mine", "dependencyCodes": ["com.demo.base_widgets"] },

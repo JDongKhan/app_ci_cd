@@ -11,8 +11,7 @@ import { REQUIREMENT_STATUS_CLASS, TASK_STATUS_META } from "@/config/tasks";
 import { pipelineStatusClass } from "@/config/pipelines";
 import RequirementDrawer from "@/components/requirements/RequirementDrawer.vue";
 import TaskDrawer from "@/components/tasks/TaskDrawer.vue";
-import PipelineActions from "@/components/pipelines/PipelineActions.vue";
-import PipelineDrawer from "@/components/pipelines/PipelineDrawer.vue";
+import PipelineDetailPanel from "@/components/pipelines/PipelineDetailPanel.vue";
 import type { Pipeline, Requirement, TaskSummary } from "@/types";
 
 const auth = useAuthStore();
@@ -25,7 +24,6 @@ const taskDrawerVisible = ref(false);
 const selectedTaskId = ref("");
 const reqDrawerVisible = ref(false);
 const selectedRequirementId = ref("");
-const pipelineDrawerVisible = ref(false);
 const selectedPipelineId = ref("");
 const selectedPipelineTaskId = ref("");
 
@@ -134,6 +132,43 @@ const requirementGroups = computed(() =>
   })
 );
 
+// 选中第一个可用流水；选中项被删除或不在当前列表时自动切回
+function ensureSelection() {
+  const entries = requirementGroups.value.flatMap((group) =>
+    group.tasks.flatMap((entry) =>
+      entry.pipelines.map((pipeline) => ({
+        pipelineId: pipeline.id,
+        taskId: entry.task.id
+      }))
+    )
+  );
+
+  const exists = entries.some(
+    (item) =>
+      item.pipelineId === selectedPipelineId.value &&
+      item.taskId === selectedPipelineTaskId.value
+  );
+  if (exists) return;
+
+  selectedPipelineId.value = entries[0]?.pipelineId ?? "";
+  selectedPipelineTaskId.value = entries[0]?.taskId ?? "";
+}
+
+function selectPipeline(pipeline: Pipeline, task: TaskSummary) {
+  selectedPipelineId.value = pipeline.id;
+  selectedPipelineTaskId.value = task.id;
+}
+
+const collapsedRequirements = ref<Record<string, boolean>>({});
+
+function toggleRequirement(id: string) {
+  collapsedRequirements.value[id] = !collapsedRequirements.value[id];
+}
+
+function isRequirementCollapsed(id: string): boolean {
+  return Boolean(collapsedRequirements.value[id]);
+}
+
 function progressPercent(task: TaskSummary): number {
   // 后端已按「已完成合并阶段 / 4」换算成 0~100
   return Math.min(100, Math.max(0, Math.round(task.progress ?? 0)));
@@ -162,6 +197,7 @@ async function load() {
     ]);
     tasks.value = taskList;
     requirements.value = requirementList;
+    ensureSelection();
   } catch (error) {
     ElMessage.error(getErrorMessage(error, "加载首页数据失败"));
   } finally {
@@ -172,12 +208,6 @@ async function load() {
 function openTask(task: TaskSummary) {
   selectedTaskId.value = task.id;
   taskDrawerVisible.value = true;
-}
-
-function openPipeline(pipeline: Pipeline, task: TaskSummary) {
-  selectedPipelineId.value = pipeline.id;
-  selectedPipelineTaskId.value = task.id;
-  pipelineDrawerVisible.value = true;
 }
 
 function openRequirement(requirement: Requirement) {
@@ -251,7 +281,7 @@ onMounted(load);
         <span class="muted-text">
           {{
             activeTab === "requirements"
-              ? "点需求打开详情，点流水查看流水详情并直接操作"
+              ? "左侧按需求分组选择流水，右侧查看详情、打包记录与提交记录"
               : activeTab === "overdue"
                 ? "超时任务请尽快处理，进入详情继续流转"
                 : "点任务打开详情，合并 / 打包在任务详情里操作"
@@ -313,91 +343,101 @@ onMounted(load);
         }}
       </div>
 
-      <div v-else-if="requirements.length" class="home-req-list">
-        <div
-          v-for="group in requirementGroups"
-          :key="group.requirement.id"
-          class="home-req-card"
-        >
-          <button type="button" class="home-req" @click="openRequirement(group.requirement)">
-            <span class="home-req-main">
-              <span class="home-req-code">{{ group.requirement.code }}</span>
-              <b>{{ group.requirement.title }}</b>
-              <small>
-                开发 {{ group.requirement.devOwner.name }} · 测试
-                {{ group.requirement.qaOwner.name }} · 产品
-                {{ group.requirement.pmOwner.name }}
-              </small>
-              <small class="home-req-range">
-                期望时间 {{ formatDate(group.requirement.dueAt) }}
-              </small>
-            </span>
-            <span class="home-req-side">
-              <span class="task-status" :class="reqStatusClass(group.requirement.status)">
-                {{ group.requirement.statusLabel }}
-              </span>
-              <el-icon><ArrowRight /></el-icon>
-            </span>
-          </button>
-
-          <div class="home-req-pipes">
-            <div v-for="entry in group.tasks" :key="entry.task.id" class="home-task-pipes">
-              <div class="home-task-head">
-                <span class="home-task-title">{{ entry.task.title }}</span>
-                <span class="home-task-owner">{{ entry.task.owner.name }}</span>
-                <span class="task-status" :class="statusClass(entry.task.status)">
-                  {{ entry.task.statusLabel }}
-                </span>
-              </div>
-
-              <div v-if="entry.pipelines.length" class="home-pipe-list">
-                <div
-                  v-for="pipeline in entry.pipelines"
-                  :key="pipeline.id"
-                  class="home-pipe-row"
-                  @click="openPipeline(pipeline, entry.task)"
+      <div v-else-if="requirements.length" class="home-req-layout">
+        <aside class="home-req-nav">
+          <div
+            v-for="group in requirementGroups"
+            :key="group.requirement.id"
+            class="home-req-group"
+          >
+            <div class="home-req-head">
+              <button
+                type="button"
+                class="home-req-toggle"
+                @click="toggleRequirement(group.requirement.id)"
+              >
+                <el-icon
+                  class="req-chevron"
+                  :class="{ open: !isRequirementCollapsed(group.requirement.id) }"
                 >
-                  <span class="home-pipe-app">
-                    {{ pipeline.app.name }}
-                    <span v-if="pipeline.app.isComponent" class="component-tag">组件</span>
-                  </span>
-                  <code class="home-pipe-branch">{{ pipeline.branch }}</code>
-                  <span class="pipe-status" :class="pipelineStatusClass(pipeline.status)">
-                    {{ pipeline.statusLabel }}
-                  </span>
-                  <span class="pbar home-pipe-bar">
-                    <span :style="{ width: `${pipeline.progress}%` }"></span>
-                  </span>
-                  <span class="pbar-t">{{ pipeline.progress }}%</span>
-                  <span class="home-pipe-actions" @click.stop>
-                    <PipelineActions
-                      :pipeline="pipeline"
-                      :task-status="entry.task.status"
-                      :show-delete="false"
-                      @refresh="load"
-                    />
+                  <ArrowRight />
+                </el-icon>
+                <span class="home-req-title">
+                  <span class="home-req-code">{{ group.requirement.code }}</span>
+                  <b>{{ group.requirement.title }}</b>
+                </span>
+              </button>
+              <span class="home-req-side">
+                <span class="task-status" :class="reqStatusClass(group.requirement.status)">
+                  {{ group.requirement.statusLabel }}
+                </span>
+                <el-button link type="primary" @click="openRequirement(group.requirement)">
+                  详情
+                </el-button>
+              </span>
+            </div>
+
+            <div v-show="!isRequirementCollapsed(group.requirement.id)" class="home-req-body">
+              <div v-for="entry in group.tasks" :key="entry.task.id" class="home-task">
+                <div class="home-task-head">
+                  <span class="home-task-title">{{ entry.task.title }}</span>
+                  <span class="home-task-owner">{{ entry.task.owner.name }}</span>
+                  <span class="task-status" :class="statusClass(entry.task.status)">
+                    {{ entry.task.statusLabel }}
                   </span>
                 </div>
-              </div>
-              <div v-else class="home-pipe-empty">还没有流水</div>
-            </div>
 
-            <div v-if="!group.tasks.length" class="home-pipe-empty">
-              这个需求下没有你负责的任务。
+                <button
+                  v-for="pipeline in entry.pipelines"
+                  :key="pipeline.id"
+                  type="button"
+                  class="home-pipe-item"
+                  :class="{ on: pipeline.id === selectedPipelineId }"
+                  @click="selectPipeline(pipeline, entry.task)"
+                >
+                  <span class="home-pipe-item-head">
+                    <span class="home-pipe-app">
+                      {{ pipeline.app.name }}
+                      <span v-if="pipeline.app.isComponent" class="component-tag">组件</span>
+                    </span>
+                    <span class="pipe-status" :class="pipelineStatusClass(pipeline.status)">
+                      {{ pipeline.statusLabel }}
+                    </span>
+                  </span>
+                  <code class="home-pipe-branch">{{ pipeline.branch }}</code>
+                  <span class="home-pipe-progress">
+                    <span class="pbar">
+                      <span :style="{ width: `${pipeline.progress}%` }"></span>
+                    </span>
+                    <span class="pbar-t">{{ pipeline.progress }}%</span>
+                  </span>
+                </button>
+
+                <div v-if="!entry.pipelines.length" class="home-pipe-empty">还没有流水</div>
+              </div>
+
+              <div v-if="!group.tasks.length" class="home-pipe-empty">
+                这个需求下没有你负责的任务。
+              </div>
             </div>
           </div>
-        </div>
+        </aside>
+
+        <section class="home-req-detail">
+          <PipelineDetailPanel
+            v-if="selectedPipelineId"
+            :pipeline-id="selectedPipelineId"
+            :task-id="selectedPipelineTaskId"
+            @refresh="load"
+          />
+          <div v-else class="home-detail-empty">选择左侧流水查看详情与状态操作</div>
+        </section>
       </div>
       <div v-else class="empty-hint">还没有和你相关的需求。</div>
     </section>
 
     <RequirementDrawer v-model="reqDrawerVisible" :requirement-id="selectedRequirementId" />
     <TaskDrawer v-model="taskDrawerVisible" :task-id="selectedTaskId" />
-    <PipelineDrawer
-      v-model="pipelineDrawerVisible"
-      :pipeline-id="selectedPipelineId"
-      :task-id="selectedPipelineTaskId"
-    />
   </div>
 </template>
 
@@ -495,31 +535,43 @@ onMounted(load);
   text-align: center;
 }
 
-.home-req-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
+.home-req-layout {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 14px;
 }
 
-.home-req-card {
+.home-req-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-req-group {
   border: 1px solid var(--line);
   border-radius: 9px;
   background: var(--panel-solid);
   overflow: hidden;
 }
 
-.home-req-card:hover {
-  border-color: rgba(30, 95, 208, 0.3);
-}
-
-.home-req {
+.home-req-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  gap: 16px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.home-req-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
   border: 0;
   background: transparent;
   text-align: left;
@@ -527,58 +579,55 @@ onMounted(load);
   cursor: pointer;
 }
 
-.home-req:hover {
-  background: #ffffff;
+.req-chevron {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  transition: transform 0.16s ease;
 }
 
-.home-req-main {
+.req-chevron.open {
+  transform: rotate(90deg);
+}
+
+.home-req-body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+}
+
+.home-req-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
+}
+
+.home-req-title b {
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 .home-req-code {
   color: var(--muted);
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10.5px;
-}
-
-.home-req-main b {
-  font-size: 13.5px;
-}
-
-.home-req-main small {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.home-req-range {
-  color: var(--ink-2) !important;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
 }
 
 .home-req-side {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: 0 0 auto;
   color: var(--muted);
 }
 
-.home-req-pipes {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 14px 12px;
-  border-top: 1px dashed var(--line);
-  background: #f8fafd;
-}
-
-.home-task-pipes {
+.home-task {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  padding: 8px 10px;
+  border-top: 1px dashed var(--line);
+  background: #f8fafd;
 }
 
 .home-task-head {
@@ -599,34 +648,63 @@ onMounted(load);
   font-size: 11px;
 }
 
-.home-pipe-list {
+.home-pipe-item {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.home-pipe-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto 110px 34px auto;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 9px;
+  padding: 6px 8px;
   border: 1px solid var(--line-soft);
   border-radius: 7px;
   background: #ffffff;
-  font-size: 11.5px;
+  font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.home-pipe-actions {
+.home-pipe-item:hover {
+  border-color: rgba(30, 95, 208, 0.28);
+}
+
+.home-pipe-item.on {
+  border-color: var(--blue);
+  background: #f3f7ff;
+  box-shadow: inset 0 0 0 1px rgba(30, 95, 208, 0.2);
+}
+
+.home-pipe-item-head {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-pipe-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-pipe-progress .pbar {
+  flex: 1;
+}
+
+.home-pipe-progress .pbar-t {
+  margin-top: 0;
+  min-width: 32px;
+  text-align: right;
+}
+
+.home-req-detail {
   min-width: 0;
 }
 
-.home-pipe-row:hover {
-  border-color: rgba(30, 95, 208, 0.28);
+.home-detail-empty {
+  padding: 60px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
 }
 
 .home-pipe-app {
@@ -704,16 +782,6 @@ onMounted(load);
 .ps-conflict {
   background: rgba(217, 79, 79, 0.1);
   color: #b91c1c;
-}
-
-.home-pipe-bar {
-  height: 5px;
-}
-
-.home-pipe-row .pbar-t {
-  margin-top: 0;
-  min-width: 32px;
-  text-align: right;
 }
 
 .home-pipe-empty {

@@ -7,7 +7,8 @@ import {
   deleteApp,
   listAppChildren,
   listAppsPage,
-  updateApp
+  updateApp,
+  updateAppStatus
 } from "@/api/apps";
 import { getErrorMessage } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
@@ -261,6 +262,43 @@ async function submit() {
 
 onMounted(load);
 
+async function toggleStatus(app: AppRecord) {
+  const next = app.status === "offline" ? "online" : "offline";
+
+  if (next === "offline") {
+    try {
+      await ElMessageBox.confirm(
+        `确认下线「${app.name}」？下线后不再出现在组件选择与依赖图中，历史流水与构建记录保留。`,
+        "下线应用",
+        { type: "warning", confirmButtonText: "下线", cancelButtonText: "取消" }
+      );
+    } catch {
+      return;
+    }
+  }
+
+  try {
+    const updated = await updateAppStatus(app.id, next);
+    // 先就地更新当前行，再刷新列表与详情，避免看到旧状态
+    app.status = updated.status;
+    if (detailApp.value?.id === app.id) {
+      detailApp.value = { ...detailApp.value, status: updated.status };
+    }
+    if (detailApp.value) {
+      const target = childApps.value.find((item) => item.id === app.id);
+      if (target) target.status = updated.status;
+    }
+
+    ElMessage.success(next === "offline" ? "应用已下线" : "应用已上线");
+    await load();
+    if (detailVisible.value && detailApp.value) {
+      await loadChildren(detailApp.value.id);
+    }
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, "更新应用状态失败"));
+  }
+}
+
 async function removeApp(app: AppRecord) {
   try {
     await ElMessageBox.confirm(
@@ -386,6 +424,17 @@ async function removeChild(child: AppRecord) {
           </template>
         </el-table-column>
 
+        <el-table-column label="状态" width="80">
+          <template #default="{ row }">
+            <span
+              class="status-pill"
+              :class="row.status === 'offline' ? 'status-offline' : 'status-online'"
+            >
+              {{ row.status === "offline" ? "已下线" : "在线" }}
+            </span>
+          </template>
+        </el-table-column>
+
         <el-table-column label="组件数" width="80" align="center">
           <template #default="{ row }">
             <span class="component-count">{{ row.componentCount ?? 0 }}</span>
@@ -405,7 +454,7 @@ async function removeChild(child: AppRecord) {
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="238" align="right" fixed="right">
+        <el-table-column label="操作" width="282" align="right" fixed="right">
           <template #default="{ row }">
             <el-button
               v-if="!row.isComponent"
@@ -423,6 +472,9 @@ async function removeChild(child: AppRecord) {
                 @click="openAddComponent(row)"
               >
                 添加组件
+              </el-button>
+              <el-button link type="primary" @click="toggleStatus(row)">
+                {{ row.status === "offline" ? "上线" : "下线" }}
               </el-button>
               <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
               <el-button link type="danger" @click="removeApp(row)">删除</el-button>
@@ -645,6 +697,17 @@ async function removeChild(child: AppRecord) {
           </template>
         </el-table-column>
 
+        <el-table-column label="状态" width="80">
+          <template #default="{ row }">
+            <span
+              class="status-pill"
+              :class="row.status === 'offline' ? 'status-offline' : 'status-online'"
+            >
+              {{ row.status === "offline" ? "已下线" : "在线" }}
+            </span>
+          </template>
+        </el-table-column>
+
         <el-table-column label="仓库" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <div class="app-repo">{{ row.repo }}</div>
@@ -655,9 +718,12 @@ async function removeChild(child: AppRecord) {
           <template #default="{ row }">{{ formatDate(row.createdAt) }}</template>
         </el-table-column>
 
-        <el-table-column label="操作" width="130" align="right">
+        <el-table-column label="操作" width="190" align="right">
           <template #default="{ row }">
             <template v-if="auth.hasPermission('app_edit')">
+              <el-button link type="primary" @click="toggleStatus(row)">
+                {{ row.status === "offline" ? "上线" : "下线" }}
+              </el-button>
               <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
               <el-button link type="danger" @click="removeChild(row)">删除</el-button>
             </template>
@@ -782,6 +848,23 @@ async function removeChild(child: AppRecord) {
 .component-pill {
   background: #eef4ff;
   color: #1a52b8;
+}
+
+.status-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.status-online {
+  background: rgba(31, 157, 107, 0.1);
+  color: #15803d;
+}
+
+.status-offline {
+  background: #f1f5f9;
+  color: #8a95a9;
 }
 
 .script-input :deep(.el-textarea__inner) {

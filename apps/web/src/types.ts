@@ -76,6 +76,7 @@ export interface UpdateStaffPayload {
 
 export type AppPlatform = "android" | "ios" | "server" | "web" | "flutter";
 export type ArtifactType = "apk" | "ipa" | "jar" | "war";
+export type AppStatus = "online" | "offline";
 export type BranchStage = "qa" | "uat" | "release" | "master";
 
 export type AppBranches = Record<BranchStage, string>;
@@ -92,6 +93,7 @@ export interface AppRecord {
   artifactPattern: string | null;
   channels: string | null;
   isComponent: boolean;
+  status: AppStatus;
   branches: AppBranches;
   marketConfig: string;
   machine: string;
